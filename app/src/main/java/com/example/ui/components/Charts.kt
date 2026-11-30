@@ -1,10 +1,20 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -52,7 +64,6 @@ import com.example.ui.theme.MoneyTrackThemeTokens
 import com.example.util.formatMoney
 import com.example.util.formatMonthLabel
 import com.example.util.translateCategory
-import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
@@ -72,9 +83,23 @@ fun IncomeExpenseChart(
     val colors = MoneyTrackThemeTokens.colors
     var selectedIdx by remember(data) { mutableStateOf<Int?>(null) }
 
+    val revealAnim = remember { Animatable(0f) }
+    LaunchedEffect(data) {
+        revealAnim.snapTo(0.15f)
+        revealAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.78f,
+                stiffness = Spring.StiffnessLow
+            )
+        )
+    }
+    val revealProgress = revealAnim.value
+
     val maxVal = remember(data) {
         max(1L, data.maxOfOrNull { max(it.income, it.expense) } ?: 1L)
     }
+    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val chartHeight = if (compact) 150.dp else 200.dp
@@ -130,36 +155,42 @@ fun IncomeExpenseChart(
         }
 
         val activePoint = selectedIdx?.let { data.getOrNull(it) }
-        if (activePoint != null) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colors.glassInset,
-                border = BorderStroke(1.dp, colors.accentTintBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        AnimatedVisibility(
+            visible = activePoint != null,
+            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            if (activePoint != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.glassInset,
+                    border = BorderStroke(1.dp, colors.accentTintBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = formatMonthLabel(activePoint.monthKey, short = false, lang = languageId),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.textPrimary
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "+${formatMoney(activePoint.income, currencyId, compact = true)}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                            color = colors.income
+                            text = formatMonthLabel(activePoint.monthKey, short = false, lang = languageId),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textPrimary
                         )
-                        Text(
-                            text = "-${formatMoney(activePoint.expense, currencyId, compact = true)}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                            color = colors.expense
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                text = "+${formatMoney(activePoint.income, currencyId, compact = true)}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = colors.income
+                            )
+                            Text(
+                                text = "-${formatMoney(activePoint.expense, currencyId, compact = true)}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = colors.expense
+                            )
+                        }
                     }
                 }
             }
@@ -185,8 +216,6 @@ fun IncomeExpenseChart(
             val bottomPad = 6f
             val usableH = (h - bottomPad).coerceAtLeast(10f)
 
-            // Dashed horizontal grid lines
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
             for (step in 1..3) {
                 val y = usableH * (step / 4f)
                 drawLine(
@@ -207,7 +236,7 @@ fun IncomeExpenseChart(
                 val isSelected = selectedIdx == idx
                 if (isSelected) {
                     drawRoundRect(
-                        color = colors.accent.copy(alpha = 0.12f),
+                        color = colors.accent.copy(alpha = 0.14f),
                         topLeft = Offset(groupW * idx + 4f, 0f),
                         size = Size(groupW - 8f, usableH),
                         cornerRadius = CornerRadius(14f, 14f)
@@ -216,19 +245,41 @@ fun IncomeExpenseChart(
 
                 val incRatio = (pt.income.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
                 val expRatio = (pt.expense.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
-                val incH = max(if (pt.income > 0) 6f else 2f, usableH * 0.9f * incRatio)
-                val expH = max(if (pt.expense > 0) 6f else 2f, usableH * 0.9f * expRatio)
+                val incTargetH = max(if (pt.income > 0) 6f else 2f, usableH * 0.9f * incRatio)
+                val expTargetH = max(if (pt.expense > 0) 6f else 2f, usableH * 0.9f * expRatio)
+                val incH = incTargetH * revealProgress
+                val expH = expTargetH * revealProgress
 
+                val incAlpha = if (selectedIdx == null || isSelected) 1f else 0.42f
+                val expAlpha = if (selectedIdx == null || isSelected) 1f else 0.42f
                 val radius = CornerRadius(barW / 2f, barW / 2f)
+
+                val incTopY = usableH - incH
+                val expTopY = usableH - expH
+
                 drawRoundRect(
-                    color = if (selectedIdx == null || isSelected) colors.income else colors.income.copy(alpha = 0.45f),
-                    topLeft = Offset(centerX - gap / 2f - barW, usableH - incH),
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            colors.income.copy(alpha = incAlpha),
+                            colors.income.copy(alpha = incAlpha * 0.65f)
+                        ),
+                        startY = incTopY,
+                        endY = usableH
+                    ),
+                    topLeft = Offset(centerX - gap / 2f - barW, incTopY),
                     size = Size(barW, incH),
                     cornerRadius = radius
                 )
                 drawRoundRect(
-                    color = if (selectedIdx == null || isSelected) colors.expense else colors.expense.copy(alpha = 0.45f),
-                    topLeft = Offset(centerX + gap / 2f, usableH - expH),
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            colors.expense.copy(alpha = expAlpha),
+                            colors.expense.copy(alpha = expAlpha * 0.65f)
+                        ),
+                        startY = expTopY,
+                        endY = usableH
+                    ),
+                    topLeft = Offset(centerX + gap / 2f, expTopY),
                     size = Size(barW, expH),
                     cornerRadius = radius
                 )
@@ -236,25 +287,35 @@ fun IncomeExpenseChart(
         }
 
         // Month labels row aligned evenly with Canvas bars
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             data.forEachIndexed { idx, pt ->
                 val isSelected = selectedIdx == idx
-                Text(
-                    text = pt.label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                    ),
-                    color = if (isSelected) colors.accentText else colors.textMuted,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable {
-                            selectedIdx = if (selectedIdx == idx) null else idx
-                            onSelectMonth?.invoke(pt.monthKey)
-                        }
-                )
+                FluidSurface(
+                    onClick = {
+                        selectedIdx = if (selectedIdx == idx) null else idx
+                        onSelectMonth?.invoke(pt.monthKey)
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) colors.accentTintBg else Color.Transparent,
+                    border = if (isSelected) BorderStroke(1.dp, colors.accentTintBorder) else null,
+                    pressedScale = 0.92f,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = pt.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) colors.accentText else colors.textMuted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.padding(vertical = 5.dp)
+                    )
+                }
             }
         }
     }
@@ -271,6 +332,15 @@ fun CategoryDonutChart(
     val colors = MoneyTrackThemeTokens.colors
     var selectedCategory by remember(items) { mutableStateOf<String?>(null) }
 
+    val sweepReveal = remember { Animatable(0f) }
+    LaunchedEffect(items) {
+        sweepReveal.snapTo(0.05f)
+        sweepReveal.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing)
+        )
+    }
+
     val totalAmount = remember(items) { items.sumOf { it.amount }.coerceAtLeast(1L) }
     val selectedItem = remember(items, selectedCategory) {
         items.firstOrNull { it.category == selectedCategory }
@@ -281,12 +351,12 @@ fun CategoryDonutChart(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(196.dp),
+            modifier = Modifier.size(204.dp),
             contentAlignment = Alignment.Center
         ) {
             Canvas(
                 modifier = Modifier
-                    .size(190.dp)
+                    .size(196.dp)
                     .pointerInput(items) {
                         detectTapGestures { offset ->
                             if (items.isEmpty()) return@detectTapGestures
@@ -295,7 +365,7 @@ fun CategoryDonutChart(
                             val dx = offset.x - cx
                             val dy = offset.y - cy
                             val dist = sqrt(dx * dx + dy * dy)
-                            val outerR = kotlin.math.min(size.width, size.height) / 2f
+                            val outerR = min(size.width, size.height) / 2f
                             if (dist < outerR * 0.42f || dist > outerR) {
                                 selectedCategory = null
                                 return@detectTapGestures
@@ -315,16 +385,29 @@ fun CategoryDonutChart(
                     }
             ) {
                 val strokeBase = size.minDimension * 0.19f
-                val pad = strokeBase * 0.7f
+                val pad = strokeBase * 0.78f
                 val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
+                val progress = sweepReveal.value
                 var startAngle = -90f
                 items.forEach { item ->
-                    val sweep = (item.amount.toFloat() / totalAmount.toFloat()) * 360f
+                    val fullSweep = (item.amount.toFloat() / totalAmount.toFloat()) * 360f
+                    val sweep = fullSweep * progress
                     val meta = resolveCategoryMeta(item.category, customCategories)
                     val isSelected = selectedCategory == item.category
-                    val alpha = if (selectedCategory == null || isSelected) 1f else 0.35f
+                    val alpha = if (selectedCategory == null || isSelected) 1f else 0.34f
                     val strokeW = if (isSelected) strokeBase * 1.18f else strokeBase
-                    val adjustedSweep = (sweep - if (items.size > 1) 2.5f else 0f).coerceAtLeast(1.5f)
+                    val adjustedSweep = (sweep - if (items.size > 1) 2.5f * progress else 0f).coerceAtLeast(1.2f)
+                    if (isSelected) {
+                        drawArc(
+                            color = meta.accentColor.copy(alpha = 0.24f),
+                            startAngle = startAngle,
+                            sweepAngle = adjustedSweep,
+                            useCenter = false,
+                            topLeft = Offset(pad, pad),
+                            size = arcSize,
+                            style = Stroke(width = strokeW * 1.48f, cap = StrokeCap.Butt)
+                        )
+                    }
                     drawArc(
                         color = meta.accentColor.copy(alpha = alpha),
                         startAngle = startAngle,
@@ -338,33 +421,41 @@ fun CategoryDonutChart(
                 }
             }
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 24.dp)
-            ) {
-                Text(
-                    text = selectedItem?.let { translateCategory(it.category, languageId) } ?: totalLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = formatMoney(selectedItem?.amount ?: totalAmount, currencyId, compact = true),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = colors.textPrimary,
-                    maxLines = 1
-                )
-                if (selectedItem != null) {
+            AnimatedContent(
+                targetState = selectedItem,
+                transitionSpec = {
+                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                },
+                label = "donutCenterReadout"
+            ) { currentSelected ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 26.dp)
+                ) {
                     Text(
-                        text = "${selectedItem.percentage}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.accentText
+                        text = currentSelected?.let { translateCategory(it.category, languageId) } ?: totalLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = formatMoney(currentSelected?.amount ?: totalAmount, currencyId, compact = true),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = colors.textPrimary,
+                        maxLines = 1
+                    )
+                    if (currentSelected != null) {
+                        Text(
+                            text = "${currentSelected.percentage}%",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.accentText
+                        )
+                    }
                 }
             }
         }
@@ -373,64 +464,68 @@ fun CategoryDonutChart(
             items.forEach { item ->
                 val meta = resolveCategoryMeta(item.category, customCategories)
                 val isSelected = selectedCategory == item.category
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isSelected) colors.accentTintBg else colors.glassInset)
-                        .border(
-                            1.dp,
-                            if (isSelected) colors.accentTintBorder else Color.Transparent,
-                            RoundedCornerShape(14.dp)
-                        )
-                        .clickable {
-                            selectedCategory = if (selectedCategory == item.category) null else item.category
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                FluidSurface(
+                    onClick = {
+                        selectedCategory = if (selectedCategory == item.category) null else item.category
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) colors.accentTintBg else colors.glassInset,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) colors.accentTintBorder else colors.glassBorder.copy(alpha = 0.45f)
+                    ),
+                    pressedScale = 0.97f,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(11.dp)
-                                .clip(CircleShape)
-                                .background(meta.accentColor)
-                        )
-                        Text(
-                            text = translateCategory(item.category, languageId),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${item.count}x",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textMuted
-                        )
-                    }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(11.dp)
+                                    .clip(CircleShape)
+                                    .background(meta.accentColor)
+                            )
+                            Text(
+                                text = translateCategory(item.category, languageId),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${item.count}x",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textMuted
+                            )
+                        }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = formatMoney(item.amount, currencyId, compact = false),
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
-                            color = colors.textPrimary
-                        )
-                        Text(
-                            text = "${item.percentage}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.textMuted,
-                            modifier = Modifier.width(34.dp),
-                            textAlign = TextAlign.End
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = formatMoney(item.amount, currencyId, compact = false),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "${item.percentage}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) colors.accentText else colors.textMuted,
+                                modifier = Modifier.width(34.dp),
+                                textAlign = TextAlign.End
+                            )
+                        }
                     }
                 }
             }

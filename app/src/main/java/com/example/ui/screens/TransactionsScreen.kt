@@ -125,7 +125,7 @@ fun TransactionsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Header
-            item {
+            item(key = "tx_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -196,7 +196,7 @@ fun TransactionsScreen(
             }
 
             // Search + Type + Month Filters Card
-            item {
+            item(key = "tx_filters") {
                 GlassCard(
                     contentPadding = PaddingValues(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -346,7 +346,7 @@ fun TransactionsScreen(
 
                     // Category Filter Chips
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        item {
+                        item(key = "cat_all") {
                             val selected = filters.category == "all"
                             CategoryFilterChip(
                                 label = t.transactions.allCategories,
@@ -354,7 +354,7 @@ fun TransactionsScreen(
                                 onClick = { onUpdateFilters { it.copy(category = "all") } }
                             )
                         }
-                        items(allCategories) { cat ->
+                        items(allCategories, key = { it }) { cat ->
                             CategoryFilterChip(
                                 label = translateCategory(cat, languageId),
                                 selected = filters.category == cat,
@@ -362,7 +362,8 @@ fun TransactionsScreen(
                                     onUpdateFilters {
                                         it.copy(category = if (it.category == cat) "all" else cat)
                                     }
-                                }
+                                },
+                                modifier = Modifier.animateItem()
                             )
                         }
                     }
@@ -370,7 +371,7 @@ fun TransactionsScreen(
             }
 
             // Summary Header Bar
-            item {
+            item(key = "tx_summary") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -412,7 +413,7 @@ fun TransactionsScreen(
             }
 
             if (filtered.isEmpty()) {
-                item {
+                item(key = "tx_empty") {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
@@ -441,6 +442,7 @@ fun TransactionsScreen(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem()
                             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
                     ) {
                         TransactionRow(
@@ -524,7 +526,7 @@ fun TransactionsScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(14.dp)) }
+            item(key = "tx_bottom_spacer") { Spacer(modifier = Modifier.height(14.dp)) }
         }
     }
 }
@@ -533,7 +535,8 @@ fun TransactionsScreen(
 private fun CategoryFilterChip(
     label: String,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = MoneyTrackThemeTokens.colors
     val bgColor by animateColorAsState(
@@ -545,7 +548,8 @@ private fun CategoryFilterChip(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
         color = bgColor,
-        border = BorderStroke(1.dp, if (selected) colors.accentTintBorder else colors.glassBorder)
+        border = BorderStroke(1.dp, if (selected) colors.accentTintBorder else colors.glassBorder),
+        modifier = modifier
     ) {
         Text(
             text = label,

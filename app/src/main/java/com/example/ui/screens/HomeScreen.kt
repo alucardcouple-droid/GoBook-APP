@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,7 @@ import com.example.model.SharedLedger
 import com.example.model.Transaction
 import com.example.model.TransactionFilters
 import com.example.model.TransactionType
+import com.example.ui.components.AnimatedMoneyText
 import com.example.ui.components.AvatarBadge
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.FluidButton
@@ -151,7 +153,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Overview Header + Month Selector
-                item {
+                item(key = "home_header") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -184,7 +186,7 @@ fun HomeScreen(
                 }
 
                 // Hero Total Balance Card
-                item {
+                item(key = "home_hero") {
                     GlassHeroCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -214,15 +216,14 @@ fun HomeScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        Text(
-                            text = formatMoney(summary.totalBalance, currencyId),
+                        AnimatedMoneyText(
+                            targetAmount = summary.totalBalance,
+                            currencyId = currencyId,
                             style = MaterialTheme.typography.displayLarge.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = colors.textPrimary
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -233,19 +234,23 @@ fun HomeScreen(
                         ) {
                             MiniStatTile(
                                 label = t.home.income,
-                                value = formatMoney(summary.monthlyIncome, currencyId, compact = true),
+                                amount = summary.monthlyIncome,
+                                currencyId = currencyId,
                                 valueColor = colors.income,
                                 modifier = Modifier.weight(1f)
                             )
                             MiniStatTile(
                                 label = t.home.expenses,
-                                value = formatMoney(summary.monthlyExpenses, currencyId, compact = true),
+                                amount = summary.monthlyExpenses,
+                                currencyId = currencyId,
                                 valueColor = colors.expense,
                                 modifier = Modifier.weight(1f)
                             )
                             MiniStatTile(
                                 label = t.home.savings,
-                                value = formatMoney(summary.monthlySavings, currencyId, compact = true, showSign = true),
+                                amount = summary.monthlySavings,
+                                currencyId = currencyId,
+                                showSign = true,
                                 valueColor = if (summary.monthlySavings >= 0) colors.accentText else colors.expense,
                                 modifier = Modifier.weight(1f)
                             )
@@ -314,7 +319,7 @@ fun HomeScreen(
                 }
 
                 // Family Wallet Sync Banner
-                item {
+                item(key = "home_family_sync") {
                     val memberCount = ledger.memberUids.size
                     val isSingleMember = memberCount <= 1
                     val syncTitle = if (isSingleMember) t.home.syncInviteTitle else ledger.name
@@ -379,7 +384,7 @@ fun HomeScreen(
                 }
 
                 // Savings Goals Section
-                item {
+                item(key = "home_savings_goals") {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -470,7 +475,8 @@ fun HomeScreen(
                                         currencyId = currencyId,
                                         languageId = languageId,
                                         t = t,
-                                        onClick = { onOpenGoal(goal) }
+                                        onClick = { onOpenGoal(goal) },
+                                        modifier = Modifier.animateItem()
                                     )
                                 }
                             }
@@ -479,7 +485,7 @@ fun HomeScreen(
                 }
 
                 // Cashflow Chart + Monthly Budget (Side-by-Side on Wide Screens, Stacked on Compact)
-                item {
+                item(key = "home_cashflow_budget") {
                     if (isWide) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -538,7 +544,7 @@ fun HomeScreen(
                 }
 
                 // Recent Activity Card
-                item {
+                item(key = "home_recent_activity") {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -600,21 +606,23 @@ fun HomeScreen(
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 recentTransactions.forEach { tx ->
-                                    TransactionRow(
-                                        tx = tx,
-                                        customCategories = customCategories,
-                                        currencyId = currencyId,
-                                        languageId = languageId,
-                                        onClick = { onEditTransaction(tx) },
-                                        onPreviewImage = onPreviewImage
-                                    )
+                                    key(tx.id) {
+                                        TransactionRow(
+                                            tx = tx,
+                                            customCategories = customCategories,
+                                            currencyId = currencyId,
+                                            languageId = languageId,
+                                            onClick = { onEditTransaction(tx) },
+                                            onPreviewImage = onPreviewImage
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                item { Spacer(modifier = Modifier.height(12.dp)) }
+                item(key = "home_bottom_spacer") { Spacer(modifier = Modifier.height(12.dp)) }
             }
         }
     }
@@ -623,9 +631,11 @@ fun HomeScreen(
 @Composable
 private fun MiniStatTile(
     label: String,
-    value: String,
+    amount: Long,
+    currencyId: CurrencyId,
     valueColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showSign: Boolean = false
 ) {
     val colors = MoneyTrackThemeTokens.colors
     Column(
@@ -643,15 +653,16 @@ private fun MiniStatTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
-            text = value,
+        AnimatedMoneyText(
+            targetAmount = amount,
+            currencyId = currencyId,
+            showSign = showSign,
+            compact = true,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = JetBrainsMonoFontFamily,
                 fontWeight = FontWeight.Bold
             ),
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = valueColor
         )
     }
 }
@@ -662,7 +673,8 @@ private fun SavingsGoalCard(
     currencyId: CurrencyId,
     languageId: LanguageId,
     t: UITranslations,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = MoneyTrackThemeTokens.colors
     val progress = remember(goal) { calculateGoalProgress(goal) }
@@ -678,7 +690,7 @@ private fun SavingsGoalCard(
         shape = RoundedCornerShape(20.dp),
         color = colors.glassInset,
         border = BorderStroke(1.dp, colors.glassHighlightBorder.copy(alpha = 0.45f)),
-        modifier = Modifier.width(236.dp)
+        modifier = modifier.width(236.dp)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -790,11 +802,17 @@ private fun HomeCashflowCard(
                     color = colors.textMuted
                 )
             }
+            val statsLinkInteraction = remember { MutableInteractionSource() }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .fluidPressScale(statsLinkInteraction, pressedScale = 0.94f)
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onViewStats)
+                    .clickable(
+                        interactionSource = statsLinkInteraction,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = onViewStats
+                    )
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Text(
@@ -870,11 +888,17 @@ private fun HomeBudgetOverviewCard(
                     color = statusColor
                 )
             }
+            val manageLinkInteraction = remember { MutableInteractionSource() }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .fluidPressScale(manageLinkInteraction, pressedScale = 0.94f)
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onManageBudget)
+                    .clickable(
+                        interactionSource = manageLinkInteraction,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = onManageBudget
+                    )
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Text(

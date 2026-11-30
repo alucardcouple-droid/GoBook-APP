@@ -596,7 +596,7 @@ class MainViewModel(
     fun createBackupJsonString(): String? {
         val data = (uiState.value as? UiState.Success)?.data ?: return null
         val payload = BackupPayload(
-            app = "MoneyTrack",
+            app = "GoBook",
             exportedAt = Instant.now().toString(),
             transactions = data.transactions,
             budgetsByMonth = data.ledger.budgetsByMonth,

@@ -7,6 +7,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import android.util.LruCache
 import androidx.compose.ui.graphics.Color
 import com.example.model.CategoryIconId
 import java.io.ByteArrayOutputStream
@@ -141,12 +142,22 @@ fun compressUriToTransactionImageDataUrl(context: Context, uri: Uri): Result<Str
     error("Selected photo is too large even after compression.")
 }
 
+private val decodedBitmapCache = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount.coerceAtLeast(1)
+}
+
 fun decodeAvatarBitmap(dataUrl: String): Bitmap? {
     if (!dataUrl.startsWith("data:image/")) return null
+    val cacheKey = "${dataUrl.length}:${dataUrl.hashCode()}"
+    decodedBitmapCache.get(cacheKey)?.let { cached ->
+        if (!cached.isRecycled) return cached
+    }
     val commaIdx = dataUrl.indexOf(',')
     if (commaIdx < 0) return null
     return runCatching {
         val bytes = Base64.decode(dataUrl.substring(commaIdx + 1), Base64.DEFAULT)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { bmp ->
+            decodedBitmapCache.put(cacheKey, bmp)
+        }
     }.getOrNull()
 }

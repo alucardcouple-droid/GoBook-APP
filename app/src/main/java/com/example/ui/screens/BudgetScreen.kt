@@ -59,6 +59,7 @@ import com.example.model.CurrencyId
 import com.example.model.CustomCategory
 import com.example.model.LanguageId
 import com.example.model.Transaction
+import com.example.ui.components.AnimatedMoneyText
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.FluidButton
 import com.example.ui.components.FluidIconButton
@@ -129,7 +130,7 @@ fun BudgetScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header + Month Selector + Quick Actions
-            item {
+            item(key = "budget_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -201,7 +202,7 @@ fun BudgetScreen(
 
             // Deleted Budget Categories Restore Bar
             if (progress.deletedCategories.isNotEmpty()) {
-                item {
+                item(key = "budget_deleted_bar") {
                     GlassCard(
                         contentPadding = PaddingValues(14.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -257,7 +258,7 @@ fun BudgetScreen(
             }
 
             // Overall Budget Summary Card
-            item {
+            item(key = "budget_overall_card") {
                 val statusColor = when (progress.overallStatus) {
                     BudgetHealthStatus.OK -> colors.income
                     BudgetHealthStatus.NEAR -> colors.warning
@@ -295,8 +296,9 @@ fun BudgetScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    Text(
-                        text = formatMoney(progress.totalLimit, currencyId),
+                    AnimatedMoneyText(
+                        targetAmount = progress.totalLimit,
+                        currencyId = currencyId,
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold
@@ -355,7 +357,7 @@ fun BudgetScreen(
             }
 
             if (progress.categories.isEmpty()) {
-                item {
+                item(key = "budget_empty") {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
@@ -394,7 +396,7 @@ fun BudgetScreen(
                         BudgetHealthStatus.OVER -> t.budgetStatus.overBudget
                     }
 
-                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    GlassCard(modifier = Modifier.fillMaxWidth().animateItem()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -498,7 +500,7 @@ fun BudgetScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(14.dp)) }
+            item(key = "budget_bottom_spacer") { Spacer(modifier = Modifier.height(14.dp)) }
         }
     }
 

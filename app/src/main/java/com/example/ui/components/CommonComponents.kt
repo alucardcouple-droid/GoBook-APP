@@ -1,8 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -31,32 +33,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Flight
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.LocalCafe
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pets
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -78,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -90,15 +73,16 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.roundToLong
 import com.example.data.CATEGORY_COLOR_PALETTE
 import com.example.data.resolveCategoryMeta
 import com.example.model.CategoryColorId
@@ -247,68 +231,47 @@ fun FluidSurface(
 }
 
 /**
- * Ambient multi-glow backdrop behind the frosted glass cards so glassmorphism has real depth.
+ * Cached ambient multi-glow backdrop behind frosted glass cards so shaders never reallocate per frame.
  */
 @Composable
 fun GlassAmbientBackground(modifier: Modifier = Modifier) {
     val colors = MoneyTrackThemeTokens.colors
-    Canvas(modifier = modifier.background(colors.background)) {
-        val w = size.width
-        val h = size.height
+    Box(
+        modifier = modifier
+            .background(colors.background)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val topLeftCenter = Offset(w * 0.14f, h * 0.08f)
+                val midRightCenter = Offset(w * 0.88f, h * 0.34f)
+                val bottomCenter = Offset(w * 0.30f, h * 0.86f)
 
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(colors.ambientPrimary, Color.Transparent),
-                center = Offset(w * 0.14f, h * 0.08f),
-                radius = w * 0.78f
-            ),
-            radius = w * 0.78f,
-            center = Offset(w * 0.14f, h * 0.08f)
-        )
+                val topLeftBrush = Brush.radialGradient(
+                    colors = listOf(colors.ambientPrimary, Color.Transparent),
+                    center = topLeftCenter,
+                    radius = (w * 0.82f).coerceAtLeast(1f)
+                )
+                val midRightBrush = Brush.radialGradient(
+                    colors = listOf(colors.ambientSecondary, Color.Transparent),
+                    center = midRightCenter,
+                    radius = (w * 0.76f).coerceAtLeast(1f)
+                )
+                val bottomBrush = Brush.radialGradient(
+                    colors = listOf(
+                        colors.ambientPrimary.copy(alpha = colors.ambientPrimary.alpha * 0.68f),
+                        Color.Transparent
+                    ),
+                    center = bottomCenter,
+                    radius = (w * 0.78f).coerceAtLeast(1f)
+                )
 
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(colors.ambientSecondary, Color.Transparent),
-                center = Offset(w * 0.88f, h * 0.34f),
-                radius = w * 0.72f
-            ),
-            radius = w * 0.72f,
-            center = Offset(w * 0.88f, h * 0.34f)
-        )
-
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(colors.ambientPrimary.copy(alpha = colors.ambientPrimary.alpha * 0.65f), Color.Transparent),
-                center = Offset(w * 0.30f, h * 0.86f),
-                radius = w * 0.75f
-            ),
-            radius = w * 0.75f,
-            center = Offset(w * 0.30f, h * 0.86f)
-        )
-    }
-}
-
-fun categoryIconVector(iconId: CategoryIconId): ImageVector = when (iconId) {
-    CategoryIconId.UTENSILS -> Icons.Rounded.Restaurant
-    CategoryIconId.CAR -> Icons.Rounded.DirectionsCar
-    CategoryIconId.SHOPPING -> Icons.Rounded.ShoppingBag
-    CategoryIconId.RECEIPT -> Icons.AutoMirrored.Rounded.ReceiptLong
-    CategoryIconId.WALLET -> Icons.Rounded.AccountBalanceWallet
-    CategoryIconId.BRIEFCASE -> Icons.Rounded.Work
-    CategoryIconId.LAYERS -> Icons.Rounded.Layers
-    CategoryIconId.COFFEE -> Icons.Rounded.LocalCafe
-    CategoryIconId.HEART -> Icons.Rounded.Favorite
-    CategoryIconId.HOME -> Icons.Rounded.Home
-    CategoryIconId.GRAD -> Icons.Rounded.School
-    CategoryIconId.GAMEPAD -> Icons.Rounded.SportsEsports
-    CategoryIconId.PLANE -> Icons.Rounded.Flight
-    CategoryIconId.GIFT -> Icons.Rounded.CardGiftcard
-    CategoryIconId.TRENDING -> Icons.AutoMirrored.Rounded.TrendingUp
-    CategoryIconId.SPARKLES -> Icons.Rounded.AutoAwesome
-    CategoryIconId.DUMBBELL -> Icons.Rounded.FitnessCenter
-    CategoryIconId.MUSIC -> Icons.Rounded.MusicNote
-    CategoryIconId.PAW -> Icons.Rounded.Pets
-    CategoryIconId.PIGGY -> Icons.Rounded.Savings
+                onDrawBehind {
+                    drawCircle(brush = topLeftBrush, radius = w * 0.82f, center = topLeftCenter)
+                    drawCircle(brush = midRightBrush, radius = w * 0.76f, center = midRightCenter)
+                    drawCircle(brush = bottomBrush, radius = w * 0.78f, center = bottomCenter)
+                }
+            }
+    )
 }
 
 @Composable
@@ -319,13 +282,13 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = MoneyTrackThemeTokens.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = remember { RoundedCornerShape(24.dp) }
     val specularBorder = remember(colors) {
         Brush.linearGradient(
             colors = listOf(
                 colors.glassHighlightBorder,
                 colors.glassBorder,
-                colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.45f)
+                colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.38f)
             )
         )
     }
@@ -333,7 +296,7 @@ fun GlassCard(
         Brush.linearGradient(
             colors = listOf(
                 colors.glassSurface,
-                colors.glassInset.copy(alpha = if (colors.isDark) 0.56f else 0.60f)
+                colors.glassInset.copy(alpha = if (colors.isDark) 0.58f else 0.62f)
             )
         )
     }
@@ -341,7 +304,7 @@ fun GlassCard(
     val interactionSource = remember { MutableInteractionSource() }
     val clickModifier = if (onClick != null) {
         Modifier
-            .fluidPressScale(interactionSource, pressedScale = 0.97f)
+            .fluidPressScale(interactionSource, pressedScale = 0.972f)
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
@@ -355,6 +318,18 @@ fun GlassCard(
         modifier = modifier
             .clip(shape)
             .background(glassFill)
+            .drawWithCache {
+                val topSheen = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (colors.isDark) 0.06f else 0.32f),
+                        Color.Transparent
+                    ),
+                    endY = size.height * 0.28f
+                )
+                onDrawBehind {
+                    drawRect(brush = topSheen)
+                }
+            }
             .border(1.dp, specularBorder, shape)
             .then(clickModifier)
     ) {
@@ -369,31 +344,84 @@ fun GlassHeroCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = MoneyTrackThemeTokens.colors
-    val shape = RoundedCornerShape(28.dp)
+    val shape = remember { RoundedCornerShape(28.dp) }
     val specularHeroBorder = remember(colors) {
         Brush.linearGradient(
             colors = listOf(
                 colors.glassHighlightBorder,
                 colors.heroBorder,
-                colors.glassBorder
+                colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.55f)
             )
         )
     }
+    val heroFill = remember(colors) {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.heroTint,
+                colors.glassSurfaceElevated.copy(alpha = if (colors.isDark) 0.86f else 0.88f)
+            )
+        )
+    }
+
     Box(
         modifier = modifier
             .clip(shape)
-            .background(
-                Brush.linearGradient(
+            .background(heroFill)
+            .drawWithCache {
+                val cornerGlow = Brush.radialGradient(
                     colors = listOf(
-                        colors.heroTint,
-                        colors.glassSurface
-                    )
+                        colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.12f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.92f, size.height * 0.10f),
+                    radius = (size.width * 0.72f).coerceAtLeast(1f)
                 )
-            )
-            .border(1.1.dp, specularHeroBorder, shape)
+                val rimSheen = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (colors.isDark) 0.08f else 0.40f),
+                        Color.Transparent
+                    ),
+                    endY = size.height * 0.24f
+                )
+                onDrawBehind {
+                    drawRect(brush = cornerGlow)
+                    drawRect(brush = rimSheen)
+                }
+            }
+            .border(1.15.dp, specularHeroBorder, shape)
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
+}
+
+@Composable
+fun AnimatedMoneyText(
+    targetAmount: Long,
+    currencyId: CurrencyId,
+    style: TextStyle,
+    color: Color,
+    showSign: Boolean = false,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val animatedFloat by animateFloatAsState(
+        targetValue = targetAmount.toFloat(),
+        animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+        label = "animatedMoneyValue"
+    )
+    val displayAmount = if (kotlin.math.abs(animatedFloat - targetAmount.toFloat()) < 1f) {
+        targetAmount
+    } else {
+        animatedFloat.roundToLong()
+    }
+    Text(
+        text = formatMoney(displayAmount, currencyId, showSign = showSign, compact = compact),
+        style = style,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -819,7 +847,7 @@ fun MoneyTrackTopBar(
                     }
                 }
                 Text(
-                    text = "MoneyTrack",
+                    text = "GoBook",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary,
                     maxLines = 1,
@@ -831,7 +859,7 @@ fun MoneyTrackTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Clean gear icon button (no text label) so the MoneyTrack header always stays spacious
+                // Clean gear icon button (no text label) so the GoBook header always stays spacious
                 FluidIconButton(
                     onClick = onOpenCustomize,
                     modifier = Modifier

@@ -1,5 +1,8 @@
 package com.example.ui.auth
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +34,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +48,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +66,13 @@ fun AuthScreen(
 ) {
     val colors = MoneyTrackThemeTokens.colors
     val scroll = rememberScrollState()
+    val entranceProgress = remember { Animatable(0.92f) }
+    LaunchedEffect(Unit) {
+        entranceProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+        )
+    }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -77,13 +90,20 @@ fun AuthScreen(
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 .verticalScroll(scroll)
+                .graphicsLayer {
+                    val p = entranceProgress.value
+                    alpha = p
+                    translationY = (1f - p) * 140f
+                    scaleX = 0.97f + 0.03f * p
+                    scaleY = 0.97f + 0.03f * p
+                }
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Brand emblem matching MoneyTrack icon geometry
+            // Brand emblem matching GoBook icon geometry
             Box(
                 modifier = Modifier
                     .size(84.dp)
@@ -131,7 +151,7 @@ fun AuthScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "MoneyTrack",
+                    text = "GoBook",
                     style = MaterialTheme.typography.displayLarge,
                     color = colors.textPrimary,
                     textAlign = TextAlign.Center

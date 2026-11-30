@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +38,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ButtonDefaults
@@ -42,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.CATEGORY_COLOR_PALETTE
 import com.example.data.CUSTOM_ICON_OPTIONS
+import com.example.data.IconGroup
 import com.example.model.AppPreferences
 import com.example.model.CategoryColorId
 import com.example.model.CategoryIconId
@@ -131,6 +140,8 @@ fun CustomizeModalSheet(
     var catIcon by remember { mutableStateOf(CategoryIconId.COFFEE) }
     var catColor by remember { mutableStateOf(CategoryColorId.EMERALD) }
     var catError by remember { mutableStateOf<String?>(null) }
+    var iconQuery by remember { mutableStateOf("") }
+    var selectedIconGroup by remember { mutableStateOf(IconGroup.ALL) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -628,28 +639,169 @@ fun CustomizeModalSheet(
                         modifier = Modifier.fillMaxWidth().testTag("custom_category_name_input")
                     )
 
-                    Text(t.customize.icon, style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    val filteredIcons = remember(iconQuery, selectedIconGroup) {
+                        val q = iconQuery.trim().lowercase()
+                        CUSTOM_ICON_OPTIONS.filter { opt ->
+                            val matchesGroup = selectedIconGroup == IconGroup.ALL || opt.group == selectedIconGroup
+                            val matchesQuery = q.isEmpty() ||
+                                opt.label.lowercase().contains(q) ||
+                                opt.keywords.lowercase().contains(q)
+                            matchesGroup && matchesQuery
+                        }
+                    }
+                    val selectedIconOption = remember(catIcon) {
+                        CUSTOM_ICON_OPTIONS.firstOrNull { it.id == catIcon }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CUSTOM_ICON_OPTIONS.forEach { opt ->
-                            val active = catIcon == opt.id
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (active) colors.accentTintBg else colors.glassInset)
-                                    .border(1.dp, if (active) colors.accent else colors.glassBorder, RoundedCornerShape(12.dp))
-                                    .clickable { catIcon = opt.id },
-                                contentAlignment = Alignment.Center
+                        Text(t.customize.icon, style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
+                        Text(
+                            text = "${selectedIconOption?.label ?: catIcon.value} • ${filteredIcons.size} icons",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accentText
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = colors.glassInset,
+                        border = BorderStroke(1.dp, colors.glassBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = categoryIconVector(opt.id),
-                                    contentDescription = opt.label,
-                                    tint = if (active) colors.accentText else colors.textSecondary,
-                                    modifier = Modifier.size(20.dp)
+                                CategoryIconBadge(
+                                    iconOverride = catIcon,
+                                    colorOverride = catColor,
+                                    size = 42.dp
                                 )
+                                OutlinedTextField(
+                                    value = iconQuery,
+                                    onValueChange = { iconQuery = it.take(28) },
+                                    placeholder = {
+                                        Text(
+                                            text = "Search items (coffee, pizza, fuel, laptop...)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Search,
+                                            contentDescription = null,
+                                            tint = colors.textMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        if (iconQuery.isNotEmpty()) {
+                                            FluidIconButton(onClick = { iconQuery = "" }) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Close,
+                                                    contentDescription = "Clear icon search",
+                                                    tint = colors.textMuted,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = colors.accent,
+                                        unfocusedBorderColor = colors.glassBorder,
+                                        focusedContainerColor = colors.glassSurface,
+                                        unfocusedContainerColor = colors.glassSurface
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                contentPadding = PaddingValues(vertical = 2.dp)
+                            ) {
+                                items(IconGroup.entries, key = { it.name }) { group ->
+                                    val active = selectedIconGroup == group
+                                    FluidSurface(
+                                        onClick = { selectedIconGroup = group },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (active) colors.accentTintBg else colors.glassSurface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (active) colors.accentTintBorder else colors.glassBorder
+                                        )
+                                    ) {
+                                        Text(
+                                            text = group.label,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (active) colors.accentText else colors.textSecondary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (filteredIcons.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(112.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "No matching item icons",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textMuted
+                                    )
+                                }
+                            } else {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = 50.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(236.dp)
+                                        .testTag("custom_icon_grid")
+                                ) {
+                                    items(filteredIcons, key = { it.id.value }) { opt ->
+                                        val active = catIcon == opt.id
+                                        FluidSurface(
+                                            onClick = { catIcon = opt.id },
+                                            shape = RoundedCornerShape(13.dp),
+                                            color = if (active) colors.accentTintBg else colors.glassSurface,
+                                            border = BorderStroke(
+                                                if (active) 1.5.dp else 1.dp,
+                                                if (active) colors.accent else colors.glassBorder
+                                            ),
+                                            modifier = Modifier.size(48.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = categoryIconVector(opt.id),
+                                                    contentDescription = opt.label,
+                                                    tint = if (active) colors.accentText else colors.textSecondary,
+                                                    modifier = Modifier.size(21.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

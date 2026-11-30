@@ -21,7 +21,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 object AuthHelper {
-    private const val TAG = "MoneyTrackAuth"
+    private const val TAG = "GoBookAuth"
 
     suspend fun attemptAutoSignIn(context: Context, auth: FirebaseAuth): Result<Unit> {
         if (auth.currentUser != null) return Result.success(Unit)

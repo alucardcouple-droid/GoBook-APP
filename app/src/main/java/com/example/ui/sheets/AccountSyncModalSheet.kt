@@ -588,7 +588,7 @@ fun AccountSyncModalSheet(
                                             type = "text/plain"
                                             putExtra(
                                                 Intent.EXTRA_TEXT,
-                                                "Join our shared MoneyTrack family wallet (${ledger.name}) with invite code: ${ledger.inviteCode}"
+                                                "Join our shared GoBook family wallet (${ledger.name}) with invite code: ${ledger.inviteCode}"
                                             )
                                         }
                                         context.startActivity(Intent.createChooser(shareIntent, "Share Invite Code"))
@@ -628,7 +628,7 @@ fun AccountSyncModalSheet(
                         OutlinedTextField(
                             value = joinInput,
                             onValueChange = { joinInput = CloudSyncRepository.normalizeInviteCode(it) },
-                            placeholder = { Text("MT7X9K2P") },
+                            placeholder = { Text("GB7X9K2P") },
                             textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily),
                             singleLine = true,
                             modifier = Modifier.weight(1f)

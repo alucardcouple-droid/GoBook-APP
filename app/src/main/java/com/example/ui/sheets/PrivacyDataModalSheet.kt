@@ -175,7 +175,7 @@ fun PrivacyDataModalSheet(
                 label = t.modals.exportJson,
                 icon = Icons.Rounded.Download,
                 onClick = {
-                    exportJsonLauncher.launch("moneytrack-backup-${getTodayIso()}.json")
+                    exportJsonLauncher.launch("gobook-backup-${getTodayIso()}.json")
                 }
             )
 

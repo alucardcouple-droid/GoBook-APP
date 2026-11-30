@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MoneyTrack"
+rootProject.name = "GoBook"
 include(":app")

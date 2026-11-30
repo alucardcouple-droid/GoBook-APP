@@ -3,6 +3,7 @@ package com.example
 import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -10,14 +11,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -59,9 +63,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -107,17 +113,20 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
 
         val appContext = applicationContext
-        val auth = Firebase.auth
-        val db = FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
-        val syncRepo = CloudSyncRepository(db, auth)
         val prefsRepo = PreferencesRepository(appContext)
 
         setContent {
@@ -125,13 +134,21 @@ class MainActivity : ComponentActivity() {
             val isDark = prefs.colorMode == ColorMode.DARK
             val view = LocalView.current
             if (!view.isInEditMode) {
-                DisposableEffect(isDark) {
-                    val window = (view.context as? Activity)?.window
-                    if (window != null) {
-                        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDark
-                        WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !isDark
-                    }
-                    onDispose {}
+                LaunchedEffect(isDark) {
+                    val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = !isDark
+                    controller.isAppearanceLightNavigationBars = !isDark
+                }
+            }
+
+            var services by remember { mutableStateOf<Pair<FirebaseAuth, CloudSyncRepository>?>(null) }
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                services = withContext(Dispatchers.IO) {
+                    val auth = Firebase.auth
+                    val db = FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+                    auth to CloudSyncRepository(db, auth)
                 }
             }
 
@@ -141,11 +158,16 @@ class MainActivity : ComponentActivity() {
                 fontSizeId = prefs.fontSize,
                 fontWeightId = prefs.fontWeight
             ) {
-                MoneyTrackRoot(
-                    auth = auth,
-                    syncRepo = syncRepo,
-                    prefsRepo = prefsRepo
-                )
+                val readyServices = services
+                if (readyServices == null) {
+                    GlassAmbientBackground(modifier = Modifier.fillMaxSize())
+                } else {
+                    MoneyTrackRoot(
+                        auth = readyServices.first,
+                        syncRepo = readyServices.second,
+                        prefsRepo = prefsRepo
+                    )
+                }
             }
         }
     }
@@ -176,6 +198,8 @@ private fun MoneyTrackRoot(
     LaunchedEffect(currentUser) {
         if (currentUser == null && !autoTried) {
             autoTried = true
+            withFrameNanos { }
+            delay(450)
             AuthHelper.attemptAutoSignIn(context, auth)
         }
     }
@@ -328,11 +352,23 @@ private fun MainAppScaffold(
                         ) {
                             navItems.forEach { (tab, label, icon) ->
                                 val selected = activeTab == tab
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (selected) 1.12f else 1f,
+                                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 480f),
+                                    label = "navIconScale"
+                                )
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { viewModel.setActiveTab(tab) },
                                     icon = {
-                                        Icon(imageVector = icon, contentDescription = label)
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = label,
+                                            modifier = Modifier.graphicsLayer {
+                                                scaleX = iconScale
+                                                scaleY = iconScale
+                                            }
+                                        )
                                     },
                                     label = {
                                         Text(
@@ -371,10 +407,24 @@ private fun MainAppScaffold(
                         Spacer(modifier = Modifier.height(12.dp))
                         navItems.forEach { (tab, label, icon) ->
                             val selected = activeTab == tab
+                            val railIconScale by animateFloatAsState(
+                                targetValue = if (selected) 1.12f else 1f,
+                                animationSpec = spring(dampingRatio = 0.62f, stiffness = 480f),
+                                label = "railIconScale"
+                            )
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { viewModel.setActiveTab(tab) },
-                                icon = { Icon(imageVector = icon, contentDescription = label) },
+                                icon = {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = railIconScale
+                                            scaleY = railIconScale
+                                        }
+                                    )
+                                },
                                 label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 colors = NavigationRailItemDefaults.colors(
                                     selectedIconColor = colors.accentText,
@@ -442,15 +492,17 @@ private fun MainAppScaffold(
                             AnimatedContent(
                                 targetState = activeTab,
                                 transitionSpec = {
-                                    (fadeIn(animationSpec = tween(220)) +
-                                        slideInVertically(
-                                            animationSpec = spring(
-                                                dampingRatio = 0.85f,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            ),
-                                            initialOffsetY = { it / 28 }
-                                        ))
-                                        .togetherWith(fadeOut(animationSpec = tween(150)))
+                                    val forward = targetState.ordinal >= initialState.ordinal
+                                    val slideEnter = slideInHorizontally(
+                                        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                                        initialOffsetX = { fullWidth -> if (forward) fullWidth / 12 else -fullWidth / 12 }
+                                    )
+                                    val slideExit = slideOutHorizontally(
+                                        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                                        targetOffsetX = { fullWidth -> if (forward) -fullWidth / 16 else fullWidth / 16 }
+                                    )
+                                    (fadeIn(tween(220)) + slideEnter)
+                                        .togetherWith(fadeOut(tween(150)) + slideExit)
                                 },
                                 label = "tabTransition",
                                 modifier = Modifier.weight(1f).fillMaxWidth()
@@ -489,7 +541,7 @@ private fun MainAppScaffold(
                                         onResetFilters = viewModel::resetFilters,
                                         onExportCsv = { rows ->
                                             pendingCsvRows = rows
-                                            exportCsvLauncher.launch("moneytrack-transactions-${getTodayIso()}.csv")
+                                            exportCsvLauncher.launch("gobook-transactions-${getTodayIso()}.csv")
                                         },
                                         onNewTransaction = { viewModel.openNewTransaction(TransactionType.EXPENSE) },
                                         onEditTransaction = viewModel::openEditTransaction,

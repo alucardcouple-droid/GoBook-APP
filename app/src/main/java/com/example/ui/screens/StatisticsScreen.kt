@@ -36,6 +36,7 @@ import com.example.model.CustomCategory
 import com.example.model.LanguageId
 import com.example.model.Transaction
 import com.example.model.TransactionType
+import com.example.ui.components.AnimatedMoneyText
 import com.example.ui.components.CategoryDonutChart
 import com.example.ui.components.FluidSurface
 import com.example.ui.components.GlassCard
@@ -103,7 +104,7 @@ fun StatisticsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header
-            item {
+            item(key = "stats_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -131,7 +132,7 @@ fun StatisticsScreen(
             }
 
             // 3 KPI Cards
-            item {
+            item(key = "stats_kpis") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -148,14 +149,16 @@ fun StatisticsScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = formatMoney(summary.monthlySavings, currencyId, compact = true, showSign = true),
+                        AnimatedMoneyText(
+                            targetAmount = summary.monthlySavings,
+                            currencyId = currencyId,
+                            compact = true,
+                            showSign = true,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = if (summary.monthlySavings >= 0) colors.income else colors.expense,
-                            maxLines = 1
+                            color = if (summary.monthlySavings >= 0) colors.income else colors.expense
                         )
                         Text(
                             text = "${t.statistics.savingsRateLabel}: ${summary.savingsRate}%",
@@ -176,14 +179,15 @@ fun StatisticsScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = formatMoney(avgDailySpend, currencyId, compact = true),
+                        AnimatedMoneyText(
+                            targetAmount = avgDailySpend,
+                            currencyId = currencyId,
+                            compact = true,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = colors.textPrimary,
-                            maxLines = 1
+                            color = colors.textPrimary
                         )
                         Text(
                             text = "${daysInMonth}d",
@@ -222,7 +226,7 @@ fun StatisticsScreen(
             }
 
             // 6-Month Cashflow Chart Card
-            item {
+            item(key = "stats_cashflow") {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = t.statistics.incomeVsExpenses,
@@ -248,7 +252,7 @@ fun StatisticsScreen(
             }
 
             // Category Breakdown Donut Chart Card
-            item {
+            item(key = "stats_breakdown") {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -332,7 +336,7 @@ fun StatisticsScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(14.dp)) }
+            item(key = "stats_bottom_spacer") { Spacer(modifier = Modifier.height(14.dp)) }
         }
     }
 }
