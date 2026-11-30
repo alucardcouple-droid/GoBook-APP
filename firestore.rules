@@ -1,0 +1,280 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 16 && code.matches('^[A-Z0-9]{6,16}$');
+    }
+
+    function isValidMonthKey(monthKey) {
+      return monthKey is string && monthKey.size() == 7 && monthKey.matches('^\\d{4}-\\d{2}$');
+    }
+
+    function isValidAvatarValue(val) {
+      return val is string
+        && val.size() >= 1
+        && val.size() <= 45000
+        && val.matches('^(preset:[a-z0-9_\\-]{1,24}|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function getLedger(ledgerId) {
+      return get(/databases/$(database)/documents/ledgers/$(ledgerId)).data;
+    }
+
+    function isLedgerMember(ledgerId) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/ledgers/$(ledgerId))
+        && request.auth.uid in getLedger(ledgerId).memberUids;
+    }
+
+    function isLedgerOwner(ledgerId) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/ledgers/$(ledgerId))
+        && getLedger(ledgerId).ownerId == request.auth.uid;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'activeLedgerId', 'personalLedgerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'activeLedgerId', 'personalLedgerId', 'photoData', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidId(data.activeLedgerId)
+        && isValidId(data.personalLedgerId)
+        && (!('photoData' in data) || isValidAvatarValue(data.photoData))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedger(data, ledgerId) {
+      return data.keys().hasAll(['id', 'name', 'ownerId', 'inviteCode', 'memberUids', 'memberProfiles', 'activeMonths', 'budgetsByMonth', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'ownerId', 'inviteCode', 'lastJoinCode', 'memberUids', 'memberProfiles', 'memberAvatars', 'familyAvatar', 'activeMonths', 'budgetsByMonth', 'customCategories', 'savingsGoals', 'createdAt', 'updatedAt'])
+        && data.id == ledgerId
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && isValidId(data.ownerId)
+        && isValidInviteCode(data.inviteCode)
+        && (!('lastJoinCode' in data) || isValidInviteCode(data.lastJoinCode))
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 5
+        && data.memberUids[0] is string
+        && data.ownerId in data.memberUids
+        && data.memberProfiles is map && data.memberProfiles.size() >= 1 && data.memberProfiles.size() <= 5
+        && (!('memberAvatars' in data) || (data.memberAvatars is map && data.memberAvatars.size() <= 5))
+        && (!('familyAvatar' in data) || isValidAvatarValue(data.familyAvatar))
+        && data.activeMonths is list && data.activeMonths.size() <= 120
+        && (data.activeMonths.size() == 0 || data.activeMonths[0] is string)
+        && data.budgetsByMonth is map && data.budgetsByMonth.size() <= 120
+        && (!('customCategories' in data) || (data.customCategories is map && data.customCategories.size() <= 24))
+        && (!('savingsGoals' in data) || (data.savingsGoals is map && data.savingsGoals.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerMonth(data, ledgerId, monthKey) {
+      return data.keys().hasAll(['monthKey', 'ledgerId', 'transactions', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['monthKey', 'ledgerId', 'transactions', 'updatedByUid', 'updatedAt'])
+        && data.monthKey == monthKey
+        && isValidMonthKey(data.monthKey)
+        && data.ledgerId == ledgerId
+        && isValidId(data.ledgerId)
+        && data.transactions is map && data.transactions.size() <= 500
+        && data.updatedByUid == request.auth.uid
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerInvite(data, inviteCode) {
+      return data.keys().hasAll(['code', 'ledgerId', 'ledgerName', 'ownerId', 'active', 'createdAt'])
+        && data.keys().hasOnly(['code', 'ledgerId', 'ledgerName', 'ownerId', 'active', 'createdAt'])
+        && data.code == inviteCode
+        && isValidInviteCode(data.code)
+        && isValidId(data.ledgerId)
+        && data.ledgerName is string && data.ledgerName.size() >= 1 && data.ledgerName.size() <= 60
+        && isValidId(data.ownerId)
+        && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    function hasValidActiveInvite(code, ledgerId) {
+      return isValidInviteCode(code)
+        && exists(/databases/$(database)/documents/invites/$(code))
+        && get(/databases/$(database)/documents/invites/$(code)).data.active == true
+        && get(/databases/$(database)/documents/invites/$(code)).data.ledgerId == ledgerId;
+    }
+
+    // Private User Profiles (strictly owner-only PII protection)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt <= request.time
+        && incoming().updatedAt <= request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().personalLedgerId == existing().personalLedgerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt <= request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeLedgerId', 'photoData', 'updatedAt'])
+        && isLedgerMember(incoming().activeLedgerId);
+      allow delete: if false;
+    }
+
+    // Shared Finance Ledgers
+    match /ledgers/{ledgerId} {
+      allow get: if isVerified()
+        && isValidId(ledgerId)
+        && request.auth.uid in existing().memberUids;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(ledgerId)
+        && isValidLedger(incoming(), ledgerId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().memberUids.size() == 1
+        && incoming().memberUids[0] == request.auth.uid
+        && incoming().memberProfiles.keys().hasOnly([request.auth.uid])
+        && incoming().memberProfiles[request.auth.uid] is string
+        && incoming().memberProfiles[request.auth.uid].size() >= 1
+        && incoming().memberProfiles[request.auth.uid].size() <= 80
+        && incoming().createdAt <= request.time
+        && incoming().updatedAt <= request.time;
+      allow update: if isVerified()
+        && isValidId(ledgerId)
+        && isValidLedger(incoming(), ledgerId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt <= request.time
+        && (
+          // Action 1: Member edits budgets, activeMonths, ledger name, custom categories, savings goals, or avatars
+          (
+            request.auth.uid in existing().memberUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'activeMonths', 'budgetsByMonth', 'customCategories', 'savingsGoals', 'familyAvatar', 'memberAvatars', 'updatedAt'])
+          )
+          ||
+          // Action 2: Owner rotates invite code
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['inviteCode', 'updatedAt'])
+          )
+          ||
+          // Action 3: New family member joins via valid active invite code
+          (
+            !(request.auth.uid in existing().memberUids)
+            && 'lastJoinCode' in incoming()
+            && hasValidActiveInvite(incoming().lastJoinCode, ledgerId)
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && request.auth.uid in incoming().memberUids
+            && incoming().memberProfiles.size() == existing().memberProfiles.size() + 1
+            && incoming().memberProfiles.keys().hasAll(existing().memberProfiles.keys())
+            && request.auth.uid in incoming().memberProfiles.keys()
+            && incoming().memberProfiles[request.auth.uid] is string
+            && incoming().memberProfiles[request.auth.uid].size() >= 1
+            && incoming().memberProfiles[request.auth.uid].size() <= 80
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberProfiles', 'lastJoinCode', 'updatedAt'])
+          )
+          ||
+          // Action 4: Non-owner member leaves the shared ledger
+          (
+            request.auth.uid in existing().memberUids
+            && request.auth.uid != existing().ownerId
+            && !(request.auth.uid in incoming().memberUids)
+            && existing().memberUids.hasAll(incoming().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && incoming().memberProfiles.size() == existing().memberProfiles.size() - 1
+            && existing().memberProfiles.keys().hasAll(incoming().memberProfiles.keys())
+            && !(request.auth.uid in incoming().memberProfiles.keys())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberProfiles', 'memberAvatars', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified()
+        && isValidId(ledgerId)
+        && existing().ownerId == request.auth.uid;
+
+      // Monthly transaction buckets gated by parent ledger membership
+      match /months/{monthKey} {
+        allow get: if isVerified()
+          && isValidId(ledgerId)
+          && isValidMonthKey(monthKey)
+          && isLedgerMember(ledgerId);
+        allow list: if false;
+        allow create: if isVerified()
+          && isValidId(ledgerId)
+          && isValidMonthKey(monthKey)
+          && isValidLedgerMonth(incoming(), ledgerId, monthKey)
+          && incoming().updatedAt <= request.time
+          && isLedgerMember(ledgerId);
+        allow update: if isVerified()
+          && isValidId(ledgerId)
+          && isValidMonthKey(monthKey)
+          && isValidLedgerMonth(incoming(), ledgerId, monthKey)
+          && incoming().monthKey == existing().monthKey
+          && incoming().ledgerId == existing().ledgerId
+          && incoming().updatedAt <= request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['transactions', 'updatedByUid', 'updatedAt'])
+          && isLedgerMember(ledgerId);
+        allow delete: if isVerified()
+          && isValidId(ledgerId)
+          && isValidMonthKey(monthKey)
+          && isLedgerMember(ledgerId);
+      }
+    }
+
+    // Invite Code Lookup (single-doc get only, zero list scraping)
+    match /invites/{inviteCode} {
+      allow get: if isVerified() && isValidInviteCode(inviteCode);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidInviteCode(inviteCode)
+        && isValidLedgerInvite(incoming(), inviteCode)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt <= request.time
+        && isLedgerOwner(incoming().ledgerId);
+      allow update: if isVerified()
+        && isValidInviteCode(inviteCode)
+        && isValidLedgerInvite(incoming(), inviteCode)
+        && existing().ownerId == request.auth.uid
+        && incoming().code == existing().code
+        && incoming().ledgerId == existing().ledgerId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'ledgerName']);
+      allow delete: if isVerified()
+        && isValidInviteCode(inviteCode)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

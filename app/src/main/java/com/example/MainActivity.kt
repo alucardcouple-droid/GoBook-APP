@@ -1,0 +1,573 @@
+package com.example
+
+import android.app.Activity
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.CloudSyncRepository
+import com.example.data.PreferencesRepository
+import com.example.model.AppPreferences
+import com.example.model.ColorMode
+import com.example.model.NavTab
+import com.example.model.Transaction
+import com.example.model.UiState
+import com.example.ui.MainViewModel
+import com.example.ui.auth.AuthHelper
+import com.example.ui.auth.AuthScreen
+import com.example.ui.components.MoneyTrackTopBar
+import com.example.ui.components.OfflineBanner
+import com.example.ui.screens.BudgetScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.StatisticsScreen
+import com.example.ui.screens.TransactionsScreen
+import com.example.ui.sheets.AccountSyncModalSheet
+import com.example.ui.sheets.CustomizeModalSheet
+import com.example.ui.sheets.GoalModalSheet
+import com.example.ui.sheets.PrivacyDataModalSheet
+import com.example.ui.sheets.TransactionModalSheet
+import com.example.ui.theme.MoneyTrackTheme
+import com.example.ui.theme.MoneyTrackThemeTokens
+import com.example.util.createCsvExport
+import com.example.util.getTodayIso
+import com.example.util.getTranslations
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        val appContext = applicationContext
+        val auth = Firebase.auth
+        val db = FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+        val syncRepo = CloudSyncRepository(db, auth)
+        val prefsRepo = PreferencesRepository(appContext)
+
+        setContent {
+            val prefs by prefsRepo.preferencesFlow.collectAsStateWithLifecycle(initialValue = AppPreferences())
+            val isDark = prefs.colorMode == ColorMode.DARK
+            val view = LocalView.current
+            if (!view.isInEditMode) {
+                DisposableEffect(isDark) {
+                    val window = (view.context as? Activity)?.window
+                    if (window != null) {
+                        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDark
+                        WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !isDark
+                    }
+                    onDispose {}
+                }
+            }
+
+            MoneyTrackTheme(
+                themeId = prefs.themeId,
+                colorMode = prefs.colorMode,
+                fontSizeId = prefs.fontSize,
+                fontWeightId = prefs.fontWeight
+            ) {
+                MoneyTrackRoot(
+                    auth = auth,
+                    syncRepo = syncRepo,
+                    prefsRepo = prefsRepo
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoneyTrackRoot(
+    auth: FirebaseAuth,
+    syncRepo: CloudSyncRepository,
+    prefsRepo: PreferencesRepository
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var currentUser by remember { mutableStateOf<FirebaseUser?>(auth.currentUser) }
+    var isSigningIn by remember { mutableStateOf(false) }
+    var authError by remember { mutableStateOf<String?>(null) }
+    var autoTried by remember { mutableStateOf(false) }
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
+
+    LaunchedEffect(currentUser) {
+        if (currentUser == null && !autoTried) {
+            autoTried = true
+            AuthHelper.attemptAutoSignIn(context, auth)
+        }
+    }
+
+    val activeUid = currentUser?.uid
+    if (activeUid != null) {
+        key(activeUid) {
+            val viewModel: MainViewModel = viewModel(
+                key = activeUid,
+                factory = MainViewModel.Factory(
+                    uid = activeUid,
+                    appContext = context.applicationContext,
+                    auth = auth,
+                    syncRepo = syncRepo,
+                    prefsRepo = prefsRepo
+                )
+            )
+            MainAppScaffold(
+                viewModel = viewModel,
+                onSignOut = {
+                    scope.launch {
+                        AuthHelper.signOut(context, auth)
+                    }
+                }
+            )
+        }
+    } else {
+        AuthScreen(
+            isSigningIn = isSigningIn,
+            errorMessage = authError,
+            onGoogleSignInClick = {
+                scope.launch {
+                    isSigningIn = true
+                    authError = null
+                    val result = AuthHelper.signInWithGoogle(context, auth)
+                    result.onFailure { err ->
+                        val msg = err.message
+                        if (msg != null && !msg.contains("cancelled", ignoreCase = true)) {
+                            authError = msg
+                        }
+                    }
+                    isSigningIn = false
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MainAppScaffold(
+    viewModel: MainViewModel,
+    onSignOut: () -> Unit
+) {
+    val colors = MoneyTrackThemeTokens.colors
+    val context = LocalContext.current
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    val activeMonth by viewModel.activeMonth.collectAsStateWithLifecycle()
+    val activeTab by viewModel.activeTab.collectAsStateWithLifecycle()
+    val filters by viewModel.filters.collectAsStateWithLifecycle()
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+
+    val showTxSheet by viewModel.showTransactionSheet.collectAsStateWithLifecycle()
+    val editingTx by viewModel.editingTransaction.collectAsStateWithLifecycle()
+    val defaultTxType by viewModel.defaultTransactionType.collectAsStateWithLifecycle()
+
+    val showGoalSheet by viewModel.showGoalSheet.collectAsStateWithLifecycle()
+    val editingGoal by viewModel.editingGoal.collectAsStateWithLifecycle()
+
+    val showCustomizeSheet by viewModel.showCustomizeSheet.collectAsStateWithLifecycle()
+    val customizeInitialTab by viewModel.customizeInitialTab.collectAsStateWithLifecycle()
+
+    val showAccountSheet by viewModel.showAccountSheet.collectAsStateWithLifecycle()
+    val showPrivacySheet by viewModel.showPrivacySheet.collectAsStateWithLifecycle()
+    val feedbackMsg by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val t = remember(prefs.languageId) { getTranslations(prefs.languageId) }
+
+    var pendingCsvRows by remember { mutableStateOf<List<Transaction>>(emptyList()) }
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri == null || pendingCsvRows.isEmpty()) return@rememberLauncherForActivityResult
+        val csvContent = createCsvExport(pendingCsvRows, prefs.currencyId)
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(csvContent.toByteArray(Charsets.UTF_8))
+            } ?: error("Cannot write CSV file.")
+        }.onSuccess {
+            viewModel.showFeedback("Exported ${pendingCsvRows.size} transactions to CSV.")
+        }.onFailure { err ->
+            viewModel.showFeedback(err.message ?: "Could not save CSV.")
+        }
+    }
+
+    LaunchedEffect(feedbackMsg) {
+        val msg = feedbackMsg
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearFeedback()
+        }
+    }
+
+    BackHandler(enabled = activeTab != NavTab.HOME) {
+        viewModel.setActiveTab(NavTab.HOME)
+    }
+
+    val navItems = listOf(
+        Triple(NavTab.HOME, t.nav.home, Icons.Rounded.Home),
+        Triple(NavTab.TRANSACTIONS, t.nav.transactions, Icons.Rounded.ReceiptLong),
+        Triple(NavTab.BUDGET, t.nav.budget, Icons.Rounded.AccountBalanceWallet),
+        Triple(NavTab.STATISTICS, t.nav.statistics, Icons.Rounded.BarChart)
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+    ) {
+        val useRail = maxWidth >= 600.dp
+        val isCompactTop = maxWidth < 400.dp
+
+        val loadedData = (uiState as? UiState.Success)?.data
+        val activePersonalAvatar = loadedData?.let {
+            it.profile.photoData ?: it.ledger.memberAvatars[it.profile.uid]
+        } ?: prefs.localPersonalAvatar
+        val activeFamilyAvatar = loadedData?.ledger?.familyAvatar ?: prefs.localFamilyAvatar
+
+        Scaffold(
+            containerColor = colors.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                MoneyTrackTopBar(
+                    displayName = loadedData?.profile?.displayName ?: t.topBar.syncing,
+                    personalAvatar = activePersonalAvatar,
+                    isSynced = loadedData != null,
+                    isCompact = isCompactTop,
+                    t = t,
+                    onOpenCustomize = { viewModel.openCustomize() },
+                    onOpenAccount = { viewModel.openAccountSheet() },
+                    onOpenPrivacy = { viewModel.openPrivacySheet() }
+                )
+            },
+            bottomBar = {
+                if (!useRail && loadedData != null) {
+                    NavigationBar(
+                        containerColor = colors.glassSurface,
+                        modifier = Modifier.navigationBarsPadding()
+                    ) {
+                        navItems.forEach { (tab, label, icon) ->
+                            val selected = activeTab == tab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { viewModel.setActiveTab(tab) },
+                                icon = {
+                                    Icon(imageVector = icon, contentDescription = label)
+                                },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = colors.accentText,
+                                    selectedTextColor = colors.accentText,
+                                    indicatorColor = colors.accentTintBg,
+                                    unselectedIconColor = colors.textMuted,
+                                    unselectedTextColor = colors.textMuted
+                                ),
+                                modifier = Modifier.testTag("nav_${tab.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useRail && loadedData != null) {
+                    NavigationRail(
+                        containerColor = colors.glassSurface,
+                        modifier = Modifier.fillMaxHeight()
+                    ) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        navItems.forEach { (tab, label, icon) ->
+                            val selected = activeTab == tab
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { viewModel.setActiveTab(tab) },
+                                icon = { Icon(imageVector = icon, contentDescription = label) },
+                                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = colors.accentText,
+                                    selectedTextColor = colors.accentText,
+                                    indicatorColor = colors.accentTintBg,
+                                    unselectedIconColor = colors.textMuted,
+                                    unselectedTextColor = colors.textMuted
+                                )
+                            )
+                        }
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    if (!isOnline) {
+                        OfflineBanner(t.modals.offlineBanner)
+                    }
+
+                    when (val state = uiState) {
+                        is UiState.Loading -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    CircularProgressIndicator(color = colors.accent)
+                                    Text(t.topBar.syncing, color = colors.textMuted)
+                                }
+                            }
+                        }
+
+                        is UiState.Error -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text(state.message, color = colors.expense)
+                                    Button(onClick = { viewModel.ensureBootstrapped() }) {
+                                        Text("Retry Sync")
+                                    }
+                                    Button(onClick = onSignOut) {
+                                        Text(t.modals.signOut)
+                                    }
+                                }
+                            }
+                        }
+
+                        is UiState.Success -> {
+                            val data = state.data
+                            val customCats = remember(data.ledger.customCategories) {
+                                data.ledger.customCategories.values.sortedBy { it.createdAt }
+                            }
+
+                            when (activeTab) {
+                                NavTab.HOME -> HomeScreen(
+                                    ledger = data.ledger,
+                                    transactions = data.transactions,
+                                    activeMonth = activeMonth,
+                                    currencyId = prefs.currencyId,
+                                    languageId = prefs.languageId,
+                                    familyAvatar = activeFamilyAvatar,
+                                    t = t,
+                                    onSelectMonth = viewModel::setActiveMonth,
+                                    onAddTransaction = viewModel::openNewTransaction,
+                                    onEditTransaction = viewModel::openEditTransaction,
+                                    onOpenGoal = { g ->
+                                        if (g == null) viewModel.openNewGoal()
+                                        else viewModel.openEditGoal(g)
+                                    },
+                                    onOpenAccountSync = viewModel::openAccountSheet,
+                                    onNavigateTab = viewModel::setActiveTab,
+                                    onInspectMonthInTransactions = viewModel::navigateToTransactionsForMonth
+                                )
+
+                                NavTab.TRANSACTIONS -> TransactionsScreen(
+                                    transactions = data.transactions,
+                                    customCategories = customCats,
+                                    activeMonth = activeMonth,
+                                    filters = filters,
+                                    currencyId = prefs.currencyId,
+                                    languageId = prefs.languageId,
+                                    t = t,
+                                    onUpdateFilters = viewModel::updateFilters,
+                                    onResetFilters = viewModel::resetFilters,
+                                    onExportCsv = { rows ->
+                                        pendingCsvRows = rows
+                                        exportCsvLauncher.launch("moneytrack-transactions-${getTodayIso()}.csv")
+                                    },
+                                    onNewTransaction = { viewModel.openNewTransaction(com.example.model.TransactionType.EXPENSE) },
+                                    onEditTransaction = viewModel::openEditTransaction,
+                                    onDeleteTransaction = viewModel::deleteTransaction
+                                )
+
+                                NavTab.BUDGET -> BudgetScreen(
+                                    transactions = data.transactions,
+                                    budgetsByMonth = data.ledger.budgetsByMonth,
+                                    customCategories = customCats,
+                                    activeMonth = activeMonth,
+                                    currencyId = prefs.currencyId,
+                                    languageId = prefs.languageId,
+                                    t = t,
+                                    onSelectMonth = viewModel::setActiveMonth,
+                                    onUpdateBudgetLimit = viewModel::updateBudgetLimit,
+                                    onDeleteCategoryFromMonth = viewModel::deleteBudgetCategoryFromMonth,
+                                    onRestoreCategory = viewModel::restoreBudgetCategory,
+                                    onRestoreAllDeleted = viewModel::restoreAllDeletedBudgetCategories,
+                                    onResetDefaultBudgets = viewModel::resetMonthBudgetsToDefault,
+                                    onOpenAddCustomCategory = {
+                                        viewModel.openCustomize(com.example.model.CustomizeTab.TAGS)
+                                    }
+                                )
+
+                                NavTab.STATISTICS -> StatisticsScreen(
+                                    transactions = data.transactions,
+                                    customCategories = customCats,
+                                    activeMonth = activeMonth,
+                                    currencyId = prefs.currencyId,
+                                    languageId = prefs.languageId,
+                                    t = t,
+                                    onSelectMonth = viewModel::setActiveMonth
+                                )
+                            }
+
+                            if (showTxSheet) {
+                                TransactionModalSheet(
+                                    editing = editingTx,
+                                    defaultType = defaultTxType,
+                                    customCategories = customCats,
+                                    currencyId = prefs.currencyId,
+                                    languageId = prefs.languageId,
+                                    t = t,
+                                    onDismiss = viewModel::closeTransactionSheet,
+                                    onSave = viewModel::saveTransaction,
+                                    onDelete = viewModel::deleteTransaction
+                                )
+                            }
+
+                            if (showGoalSheet) {
+                                GoalModalSheet(
+                                    editing = editingGoal,
+                                    currencyId = prefs.currencyId,
+                                    t = t,
+                                    onDismiss = viewModel::closeGoalSheet,
+                                    onSaveGoal = viewModel::saveGoal,
+                                    onContribute = viewModel::contributeGoal,
+                                    onDeleteGoal = viewModel::deleteGoal
+                                )
+                            }
+
+                            if (showCustomizeSheet) {
+                                CustomizeModalSheet(
+                                    initialTab = customizeInitialTab,
+                                    preferences = prefs,
+                                    customCategories = customCats,
+                                    t = t,
+                                    onDismiss = viewModel::closeCustomize,
+                                    onSetTheme = viewModel::setThemeId,
+                                    onSetColorMode = viewModel::setColorMode,
+                                    onSetFontSize = viewModel::setFontSize,
+                                    onSetFontWeight = viewModel::setFontWeight,
+                                    onResetAppearance = viewModel::resetAppearanceDefaults,
+                                    onSetCurrency = viewModel::setCurrency,
+                                    onSetLanguage = viewModel::setLanguage,
+                                    onAddCustomCategory = viewModel::addCustomCategory,
+                                    onDeleteCustomCategory = viewModel::deleteCustomCategory
+                                )
+                            }
+
+                            if (showAccountSheet) {
+                                AccountSyncModalSheet(
+                                    profile = data.profile,
+                                    ledger = data.ledger,
+                                    personalAvatar = activePersonalAvatar,
+                                    familyAvatar = activeFamilyAvatar,
+                                    t = t,
+                                    onDismiss = viewModel::closeAccountSheet,
+                                    onSignOut = {
+                                        viewModel.closeAccountSheet()
+                                        onSignOut()
+                                    },
+                                    onUpdatePersonalPreset = viewModel::updatePersonalAvatarValue,
+                                    onUpdatePersonalPhotoUri = viewModel::updatePersonalAvatarFromUri,
+                                    onUpdateFamilyPreset = viewModel::updateFamilyAvatarValue,
+                                    onUpdateFamilyPhotoUri = viewModel::updateFamilyAvatarFromUri,
+                                    onRenameLedger = viewModel::renameLedger,
+                                    onRotateInviteCode = viewModel::rotateInviteCode,
+                                    onJoinByCode = viewModel::joinByInviteCode,
+                                    onSwitchToPersonal = viewModel::switchToPersonalWallet,
+                                    onLeaveShared = viewModel::leaveSharedWallet
+                                )
+                            }
+
+                            if (showPrivacySheet) {
+                                PrivacyDataModalSheet(
+                                    t = t,
+                                    onDismiss = viewModel::closePrivacySheet,
+                                    onCreateBackupJson = viewModel::createBackupJsonString,
+                                    onImportBackupJson = viewModel::importBackupJson,
+                                    onRestoreSample = viewModel::restoreSampleData,
+                                    onClearAll = viewModel::clearAllTransactions
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

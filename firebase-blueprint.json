@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile storing active shared wallet reference and personal avatar.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "activeLedgerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "personalLedgerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "photoData": {
+          "type": "string",
+          "maxLength": 45000,
+          "pattern": "^(preset:[a-z0-9_\\-]{1,24}|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "activeLedgerId", "personalLedgerId", "createdAt", "updatedAt"]
+    },
+    "Ledger": {
+      "title": "Ledger",
+      "description": "Shared finance workspace containing members, avatars, active months, and monthly category budgets.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inviteCode": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]{6,16}$"
+        },
+        "lastJoinCode": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]{6,16}$"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (max 5) of member UIDs authorized to read and edit this ledger."
+        },
+        "memberProfiles": {
+          "type": "object",
+          "description": "Display names and roles keyed by member UID without PII."
+        },
+        "memberAvatars": {
+          "type": "object",
+          "description": "Personal profile pictures keyed by member UID (max 5)."
+        },
+        "familyAvatar": {
+          "type": "string",
+          "maxLength": 45000,
+          "pattern": "^(preset:[a-z0-9_\\-]{1,24}|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$"
+        },
+        "activeMonths": {
+          "type": "array",
+          "description": "Bounded list (max 120) of YYYY-MM month keys present in this ledger."
+        },
+        "budgetsByMonth": {
+          "type": "object",
+          "description": "Monthly expense category budget limits keyed by YYYY-MM."
+        },
+        "customCategories": {
+          "type": "object",
+          "description": "Custom expense and income categories keyed by category ID (max 24)."
+        },
+        "savingsGoals": {
+          "type": "object",
+          "description": "Shared family savings goals keyed by goal ID (max 20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "ownerId", "inviteCode", "memberUids", "memberProfiles", "activeMonths", "budgetsByMonth", "createdAt", "updatedAt"]
+    },
+    "LedgerMonth": {
+      "title": "LedgerMonth",
+      "description": "Monthly bucket of transactions synced in real time across shared ledger members.",
+      "type": "object",
+      "properties": {
+        "monthKey": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "ledgerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "transactions": {
+          "type": "object",
+          "description": "Map of transaction ID to transaction object for atomic field-level updates."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["monthKey", "ledgerId", "transactions", "updatedByUid", "updatedAt"]
+    },
+    "LedgerInvite": {
+      "title": "LedgerInvite",
+      "description": "Lookup record mapping an invite code to a shared ledger ID.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]{6,16}$"
+        },
+        "ledgerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ledgerName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "ledgerId", "ledgerName", "ownerId", "active", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile document for each authenticated user."
+    },
+    "/ledgers/{ledgerId}": {
+      "schema": { "$ref": "#/entities/Ledger" },
+      "description": "Shared finance ledger document accessed by authorized family members."
+    },
+    "/ledgers/{ledgerId}/months/{monthKey}": {
+      "schema": { "$ref": "#/entities/LedgerMonth" },
+      "description": "Monthly transactions container inside a shared ledger."
+    },
+    "/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/LedgerInvite" },
+      "description": "Invite code lookup record for joining a shared ledger."
+    }
+  }
+}

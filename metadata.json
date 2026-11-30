@@ -1,0 +1,6 @@
+{
+  "name": "MoneyTrack",
+  "description": "A personal and shared family finance tracker for Android with multi-currency support, budgets, savings goals, analytics charts, and Firestore cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
