@@ -65,19 +65,29 @@ jobs:
           gradle-version: "9.3.1"
 
       - name: Create temporary debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
           KEYSTORE_PATH="./debug.keystore"
+          KEYTOOL_BIN="keytool"
+          if [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME}/bin/keytool" ]; then
+            KEYTOOL_BIN="${JAVA_HOME}/bin/keytool"
+          fi
 
           if [ -f "$KEYSTORE_PATH" ]; then
             echo "Existing temporary debug keystore detected; skipping generation."
-          else
-            KEYTOOL_BIN="keytool"
-            if [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME}/bin/keytool" ]; then
-              KEYTOOL_BIN="${JAVA_HOME}/bin/keytool"
+          elif [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+            if ! "$KEYTOOL_BIN" -list -keystore "$KEYSTORE_PATH" -alias androiddebugkey -storepass android -keypass android >/dev/null 2>&1; then
+              rm -f "$KEYSTORE_PATH"
+              echo "Error: DEBUG_KEYSTORE_BASE64 could not be decoded into a valid debug keystore with alias androiddebugkey." >&2
+              exit 1
             fi
-
+            echo "Decoded debug keystore from DEBUG_KEYSTORE_BASE64 secret."
+          else
+            echo "::warning::DEBUG_KEYSTORE_BASE64 secret is not set; generating a temporary debug keystore. Google Sign-In requires the matching SHA-1 to be registered in Firebase."
             if ! command -v "$KEYTOOL_BIN" >/dev/null 2>&1; then
               echo "Error: keytool from the configured Java installation could not be found." >&2
               exit 1
@@ -99,6 +109,7 @@ jobs:
             echo "Error: ./debug.keystore could not be created or is empty." >&2
             exit 1
           fi
+          "$KEYTOOL_BIN" -list -v -keystore "$KEYSTORE_PATH" -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
           echo "Temporary debug keystore ready."
 
       - name: Build debug APK
