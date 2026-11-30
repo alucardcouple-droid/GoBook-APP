@@ -102,6 +102,7 @@ import com.example.ui.sheets.AccountSyncModalSheet
 import com.example.ui.sheets.CustomizeModalSheet
 import com.example.ui.sheets.GoalModalSheet
 import com.example.ui.sheets.PrivacyDataModalSheet
+import com.example.ui.sheets.ShareSnapshotModalSheet
 import com.example.ui.sheets.TransactionModalSheet
 import com.example.ui.theme.MoneyTrackTheme
 import com.example.ui.theme.MoneyTrackThemeTokens
@@ -277,6 +278,7 @@ private fun MainAppScaffold(
     val feedbackMsg by viewModel.feedbackMessage.collectAsStateWithLifecycle()
 
     var previewImagePayload by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showShareSnapshotSheet by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val t = remember(prefs.languageId) { getTranslations(prefs.languageId) }
@@ -526,7 +528,8 @@ private fun MainAppScaffold(
                                         },
                                         onOpenAccountSync = viewModel::openAccountSheet,
                                         onNavigateTab = viewModel::setActiveTab,
-                                        onInspectMonthInTransactions = viewModel::navigateToTransactionsForMonth
+                                        onInspectMonthInTransactions = viewModel::navigateToTransactionsForMonth,
+                                        onShareSnapshot = { showShareSnapshotSheet = true }
                                     )
 
                                     NavTab.TRANSACTIONS -> TransactionsScreen(
@@ -575,7 +578,8 @@ private fun MainAppScaffold(
                                         currencyId = prefs.currencyId,
                                         languageId = prefs.languageId,
                                         t = t,
-                                        onSelectMonth = viewModel::setActiveMonth
+                                        onSelectMonth = viewModel::setActiveMonth,
+                                        onShareSnapshot = { showShareSnapshotSheet = true }
                                     )
                                 }
                             }
@@ -666,6 +670,19 @@ private fun MainAppScaffold(
                                     imageData = imageData,
                                     title = title,
                                     onDismiss = { previewImagePayload = null }
+                                )
+                            }
+
+                            if (showShareSnapshotSheet) {
+                                ShareSnapshotModalSheet(
+                                    ledger = data.ledger,
+                                    transactions = data.transactions,
+                                    activeMonth = activeMonth,
+                                    currencyId = prefs.currencyId,
+                                    languageId = prefs.languageId,
+                                    t = t,
+                                    onDismiss = { showShareSnapshotSheet = false },
+                                    onShareError = { msg -> viewModel.showFeedback(msg) }
                                 )
                             }
                         }

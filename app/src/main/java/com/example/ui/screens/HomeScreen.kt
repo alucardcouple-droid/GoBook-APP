@@ -34,12 +34,14 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -68,6 +70,7 @@ import com.example.ui.components.AnimatedMoneyText
 import com.example.ui.components.AvatarBadge
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.FluidButton
+import com.example.ui.components.FluidIconButton
 import com.example.ui.components.FluidOutlinedButton
 import com.example.ui.components.FluidSurface
 import com.example.ui.components.GlassCard
@@ -107,7 +110,8 @@ fun HomeScreen(
     onOpenGoal: (SavingsGoal?) -> Unit,
     onOpenAccountSync: () -> Unit,
     onNavigateTab: (NavTab) -> Unit,
-    onInspectMonthInTransactions: (String) -> Unit
+    onInspectMonthInTransactions: (String) -> Unit,
+    onShareSnapshot: () -> Unit
 ) {
     val colors = MoneyTrackThemeTokens.colors
     val customCategories = remember(ledger.customCategories) {
@@ -175,7 +179,25 @@ fun HomeScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        FluidIconButton(
+                            onClick = onShareSnapshot,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.glassSurface)
+                                .border(1.dp, colors.glassBorder, RoundedCornerShape(12.dp))
+                                .testTag("home_share_snapshot_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = "Share summary snapshot",
+                                tint = colors.accentText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
                         MonthSelector(
                             activeMonth = activeMonth,
                             availableMonths = availableMonths,

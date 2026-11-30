@@ -15,11 +15,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +45,7 @@ import com.example.model.Transaction
 import com.example.model.TransactionType
 import com.example.ui.components.AnimatedMoneyText
 import com.example.ui.components.CategoryDonutChart
+import com.example.ui.components.FluidIconButton
 import com.example.ui.components.FluidSurface
 import com.example.ui.components.GlassCard
 import com.example.ui.components.IncomeExpenseChart
@@ -63,7 +71,8 @@ fun StatisticsScreen(
     currencyId: CurrencyId,
     languageId: LanguageId,
     t: UITranslations,
-    onSelectMonth: (String) -> Unit
+    onSelectMonth: (String) -> Unit,
+    onShareSnapshot: () -> Unit
 ) {
     val colors = MoneyTrackThemeTokens.colors
     var breakdownType by remember { mutableStateOf(TransactionType.EXPENSE) }
@@ -122,6 +131,25 @@ fun StatisticsScreen(
                             color = colors.textMuted
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FluidIconButton(
+                        onClick = onShareSnapshot,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.glassSurface)
+                            .border(1.dp, colors.glassBorder, RoundedCornerShape(12.dp))
+                            .testTag("stats_share_snapshot_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Share summary snapshot",
+                            tint = colors.accentText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
                     MonthSelector(
                         activeMonth = activeMonth,
                         availableMonths = availableMonths,
