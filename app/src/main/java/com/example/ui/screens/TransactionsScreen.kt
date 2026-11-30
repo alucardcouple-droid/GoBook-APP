@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,17 +32,13 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -60,6 +60,10 @@ import com.example.model.LanguageId
 import com.example.model.Transaction
 import com.example.model.TransactionFilters
 import com.example.model.TransactionType
+import com.example.ui.components.FluidButton
+import com.example.ui.components.FluidIconButton
+import com.example.ui.components.FluidOutlinedButton
+import com.example.ui.components.FluidSurface
 import com.example.ui.components.GlassCard
 import com.example.ui.components.TransactionRow
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -85,6 +89,7 @@ fun TransactionsScreen(
     onExportCsv: (List<Transaction>) -> Unit,
     onNewTransaction: () -> Unit,
     onEditTransaction: (Transaction) -> Unit,
+    onPreviewImage: (String, String) -> Unit,
     onDeleteTransaction: (Transaction) -> Unit
 ) {
     val colors = MoneyTrackThemeTokens.colors
@@ -145,7 +150,7 @@ fun TransactionsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        FluidOutlinedButton(
                             onClick = { onExportCsv(filtered) },
                             enabled = filtered.isNotEmpty(),
                             shape = RoundedCornerShape(14.dp),
@@ -163,7 +168,7 @@ fun TransactionsScreen(
                             Text(t.transactions.exportCsv)
                         }
 
-                        Button(
+                        FluidButton(
                             onClick = onNewTransaction,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -215,7 +220,7 @@ fun TransactionsScreen(
                         },
                         trailingIcon = {
                             if (filters.search.isNotEmpty()) {
-                                IconButton(onClick = { onUpdateFilters { it.copy(search = "") } }) {
+                                FluidIconButton(onClick = { onUpdateFilters { it.copy(search = "") } }) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
                                         contentDescription = "Clear search",
@@ -250,6 +255,7 @@ fun TransactionsScreen(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(colors.glassInset)
+                                .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
                                 .padding(3.dp),
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
@@ -259,10 +265,16 @@ fun TransactionsScreen(
                                 "income" to t.transactions.income
                             ).forEach { (key, label) ->
                                 val active = filters.type == key
-                                Surface(
+                                val bgColor by animateColorAsState(
+                                    targetValue = if (active) colors.accent else colors.glassInset,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                    label = "txFilterTypeBg"
+                                )
+                                FluidSurface(
                                     onClick = { onUpdateFilters { it.copy(type = key) } },
                                     shape = RoundedCornerShape(11.dp),
-                                    color = if (active) colors.accent else colors.glassInset,
+                                    color = bgColor,
+                                    border = null,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(38.dp)
@@ -282,7 +294,7 @@ fun TransactionsScreen(
                         }
 
                         Box {
-                            Surface(
+                            FluidSurface(
                                 onClick = { monthDropdownOpen = true },
                                 shape = RoundedCornerShape(14.dp),
                                 color = colors.glassInset,
@@ -415,7 +427,7 @@ fun TransactionsScreen(
                                 color = colors.textMuted
                             )
                             if (hasActiveFilter) {
-                                OutlinedButton(onClick = onResetFilters) {
+                                FluidOutlinedButton(onClick = onResetFilters) {
                                     Text(t.transactions.clearAllFilters)
                                 }
                             }
@@ -427,14 +439,17 @@ fun TransactionsScreen(
                     val isConfirming = confirmingDeleteId == tx.id
                     GlassCard(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
                     ) {
                         TransactionRow(
                             tx = tx,
                             customCategories = customCategories,
                             currencyId = currencyId,
                             languageId = languageId,
-                            onClick = { onEditTransaction(tx) }
+                            onClick = { onEditTransaction(tx) },
+                            onPreviewImage = onPreviewImage
                         )
 
                         Row(
@@ -451,7 +466,7 @@ fun TransactionsScreen(
                                     color = colors.expense,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Surface(
+                                FluidSurface(
                                     onClick = { confirmingDeleteId = null },
                                     shape = RoundedCornerShape(10.dp),
                                     color = colors.glassInset
@@ -464,13 +479,14 @@ fun TransactionsScreen(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
+                                FluidSurface(
                                     onClick = {
                                         onDeleteTransaction(tx)
                                         confirmingDeleteId = null
                                     },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = colors.expense
+                                    color = colors.expense,
+                                    border = null
                                 ) {
                                     Text(
                                         text = t.transactions.delete,
@@ -480,7 +496,7 @@ fun TransactionsScreen(
                                     )
                                 }
                             } else {
-                                IconButton(
+                                FluidIconButton(
                                     onClick = { onEditTransaction(tx) },
                                     modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)
                                 ) {
@@ -491,7 +507,7 @@ fun TransactionsScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                                IconButton(
+                                FluidIconButton(
                                     onClick = { confirmingDeleteId = tx.id },
                                     modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)
                                 ) {
@@ -520,10 +536,15 @@ private fun CategoryFilterChip(
     onClick: () -> Unit
 ) {
     val colors = MoneyTrackThemeTokens.colors
-    Surface(
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) colors.accentTintBg else colors.glassInset,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "catFilterChipBg"
+    )
+    FluidSurface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
-        color = if (selected) colors.accentTintBg else colors.glassInset,
+        color = bgColor,
         border = BorderStroke(1.dp, if (selected) colors.accentTintBorder else colors.glassBorder)
     ) {
         Text(

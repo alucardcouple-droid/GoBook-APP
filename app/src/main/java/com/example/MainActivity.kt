@@ -8,7 +8,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,14 +32,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -51,6 +61,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -63,12 +74,18 @@ import com.example.data.CloudSyncRepository
 import com.example.data.PreferencesRepository
 import com.example.model.AppPreferences
 import com.example.model.ColorMode
+import com.example.model.CustomizeTab
 import com.example.model.NavTab
 import com.example.model.Transaction
+import com.example.model.TransactionType
 import com.example.model.UiState
 import com.example.ui.MainViewModel
 import com.example.ui.auth.AuthHelper
 import com.example.ui.auth.AuthScreen
+import com.example.ui.components.FluidButton
+import com.example.ui.components.FluidOutlinedButton
+import com.example.ui.components.GlassAmbientBackground
+import com.example.ui.components.ImagePreviewDialog
 import com.example.ui.components.MoneyTrackTopBar
 import com.example.ui.components.OfflineBanner
 import com.example.ui.screens.BudgetScreen
@@ -235,6 +252,8 @@ private fun MainAppScaffold(
     val showPrivacySheet by viewModel.showPrivacySheet.collectAsStateWithLifecycle()
     val feedbackMsg by viewModel.feedbackMessage.collectAsStateWithLifecycle()
 
+    var previewImagePayload by remember { mutableStateOf<Pair<String, String>?>(null) }
+
     val snackbarHostState = remember { SnackbarHostState() }
     val t = remember(prefs.languageId) { getTranslations(prefs.languageId) }
 
@@ -269,18 +288,15 @@ private fun MainAppScaffold(
 
     val navItems = listOf(
         Triple(NavTab.HOME, t.nav.home, Icons.Rounded.Home),
-        Triple(NavTab.TRANSACTIONS, t.nav.transactions, Icons.Rounded.ReceiptLong),
+        Triple(NavTab.TRANSACTIONS, t.nav.transactions, Icons.AutoMirrored.Rounded.ReceiptLong),
         Triple(NavTab.BUDGET, t.nav.budget, Icons.Rounded.AccountBalanceWallet),
         Triple(NavTab.STATISTICS, t.nav.statistics, Icons.Rounded.BarChart)
     )
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.background)
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
-        val isCompactTop = maxWidth < 400.dp
+
+        GlassAmbientBackground(modifier = Modifier.fillMaxSize())
 
         val loadedData = (uiState as? UiState.Success)?.data
         val activePersonalAvatar = loadedData?.let {
@@ -289,14 +305,13 @@ private fun MainAppScaffold(
         val activeFamilyAvatar = loadedData?.ledger?.familyAvatar ?: prefs.localFamilyAvatar
 
         Scaffold(
-            containerColor = colors.background,
+            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 MoneyTrackTopBar(
                     displayName = loadedData?.profile?.displayName ?: t.topBar.syncing,
                     personalAvatar = activePersonalAvatar,
                     isSynced = loadedData != null,
-                    isCompact = isCompactTop,
                     t = t,
                     onOpenCustomize = { viewModel.openCustomize() },
                     onOpenAccount = { viewModel.openAccountSheet() },
@@ -305,34 +320,37 @@ private fun MainAppScaffold(
             },
             bottomBar = {
                 if (!useRail && loadedData != null) {
-                    NavigationBar(
-                        containerColor = colors.glassSurface,
-                        modifier = Modifier.navigationBarsPadding()
-                    ) {
-                        navItems.forEach { (tab, label, icon) ->
-                            val selected = activeTab == tab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { viewModel.setActiveTab(tab) },
-                                icon = {
-                                    Icon(imageVector = icon, contentDescription = label)
-                                },
-                                label = {
-                                    Text(
-                                        text = label,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = colors.accentText,
-                                    selectedTextColor = colors.accentText,
-                                    indicatorColor = colors.accentTintBg,
-                                    unselectedIconColor = colors.textMuted,
-                                    unselectedTextColor = colors.textMuted
-                                ),
-                                modifier = Modifier.testTag("nav_${tab.name.lowercase()}")
-                            )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(thickness = 0.8.dp, color = colors.glassHighlightBorder.copy(alpha = 0.35f))
+                        NavigationBar(
+                            containerColor = colors.glassSurfaceElevated.copy(alpha = 0.84f),
+                            modifier = Modifier.navigationBarsPadding()
+                        ) {
+                            navItems.forEach { (tab, label, icon) ->
+                                val selected = activeTab == tab
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { viewModel.setActiveTab(tab) },
+                                    icon = {
+                                        Icon(imageVector = icon, contentDescription = label)
+                                    },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = colors.accentText,
+                                        selectedTextColor = colors.accentText,
+                                        indicatorColor = colors.accentTintBg,
+                                        unselectedIconColor = colors.textMuted,
+                                        unselectedTextColor = colors.textMuted
+                                    ),
+                                    modifier = Modifier.testTag("nav_${tab.name.lowercase()}")
+                                )
+                            }
                         }
                     }
                 }
@@ -345,8 +363,10 @@ private fun MainAppScaffold(
             ) {
                 if (useRail && loadedData != null) {
                     NavigationRail(
-                        containerColor = colors.glassSurface,
-                        modifier = Modifier.fillMaxHeight()
+                        containerColor = colors.glassSurfaceElevated.copy(alpha = 0.84f),
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .border(0.8.dp, colors.divider)
                     ) {
                         Spacer(modifier = Modifier.height(12.dp))
                         navItems.forEach { (tab, label, icon) ->
@@ -369,7 +389,11 @@ private fun MainAppScaffold(
                 }
 
                 Column(modifier = Modifier.weight(1f).fillMaxSize()) {
-                    if (!isOnline) {
+                    AnimatedVisibility(
+                        visible = !isOnline,
+                        enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
                         OfflineBanner(t.modals.offlineBanner)
                     }
 
@@ -399,10 +423,10 @@ private fun MainAppScaffold(
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Text(state.message, color = colors.expense)
-                                    Button(onClick = { viewModel.ensureBootstrapped() }) {
+                                    FluidButton(onClick = { viewModel.ensureBootstrapped() }) {
                                         Text("Retry Sync")
                                     }
-                                    Button(onClick = onSignOut) {
+                                    FluidOutlinedButton(onClick = onSignOut) {
                                         Text(t.modals.signOut)
                                     }
                                 }
@@ -415,74 +439,93 @@ private fun MainAppScaffold(
                                 data.ledger.customCategories.values.sortedBy { it.createdAt }
                             }
 
-                            when (activeTab) {
-                                NavTab.HOME -> HomeScreen(
-                                    ledger = data.ledger,
-                                    transactions = data.transactions,
-                                    activeMonth = activeMonth,
-                                    currencyId = prefs.currencyId,
-                                    languageId = prefs.languageId,
-                                    familyAvatar = activeFamilyAvatar,
-                                    t = t,
-                                    onSelectMonth = viewModel::setActiveMonth,
-                                    onAddTransaction = viewModel::openNewTransaction,
-                                    onEditTransaction = viewModel::openEditTransaction,
-                                    onOpenGoal = { g ->
-                                        if (g == null) viewModel.openNewGoal()
-                                        else viewModel.openEditGoal(g)
-                                    },
-                                    onOpenAccountSync = viewModel::openAccountSheet,
-                                    onNavigateTab = viewModel::setActiveTab,
-                                    onInspectMonthInTransactions = viewModel::navigateToTransactionsForMonth
-                                )
+                            AnimatedContent(
+                                targetState = activeTab,
+                                transitionSpec = {
+                                    (fadeIn(animationSpec = tween(220)) +
+                                        slideInVertically(
+                                            animationSpec = spring(
+                                                dampingRatio = 0.85f,
+                                                stiffness = Spring.StiffnessMediumLow
+                                            ),
+                                            initialOffsetY = { it / 28 }
+                                        ))
+                                        .togetherWith(fadeOut(animationSpec = tween(150)))
+                                },
+                                label = "tabTransition",
+                                modifier = Modifier.weight(1f).fillMaxWidth()
+                            ) { currentTab ->
+                                when (currentTab) {
+                                    NavTab.HOME -> HomeScreen(
+                                        ledger = data.ledger,
+                                        transactions = data.transactions,
+                                        activeMonth = activeMonth,
+                                        currencyId = prefs.currencyId,
+                                        languageId = prefs.languageId,
+                                        familyAvatar = activeFamilyAvatar,
+                                        t = t,
+                                        onSelectMonth = viewModel::setActiveMonth,
+                                        onAddTransaction = viewModel::openNewTransaction,
+                                        onEditTransaction = viewModel::openEditTransaction,
+                                        onPreviewImage = { img, title -> previewImagePayload = img to title },
+                                        onOpenGoal = { g ->
+                                            if (g == null) viewModel.openNewGoal()
+                                            else viewModel.openEditGoal(g)
+                                        },
+                                        onOpenAccountSync = viewModel::openAccountSheet,
+                                        onNavigateTab = viewModel::setActiveTab,
+                                        onInspectMonthInTransactions = viewModel::navigateToTransactionsForMonth
+                                    )
 
-                                NavTab.TRANSACTIONS -> TransactionsScreen(
-                                    transactions = data.transactions,
-                                    customCategories = customCats,
-                                    activeMonth = activeMonth,
-                                    filters = filters,
-                                    currencyId = prefs.currencyId,
-                                    languageId = prefs.languageId,
-                                    t = t,
-                                    onUpdateFilters = viewModel::updateFilters,
-                                    onResetFilters = viewModel::resetFilters,
-                                    onExportCsv = { rows ->
-                                        pendingCsvRows = rows
-                                        exportCsvLauncher.launch("moneytrack-transactions-${getTodayIso()}.csv")
-                                    },
-                                    onNewTransaction = { viewModel.openNewTransaction(com.example.model.TransactionType.EXPENSE) },
-                                    onEditTransaction = viewModel::openEditTransaction,
-                                    onDeleteTransaction = viewModel::deleteTransaction
-                                )
+                                    NavTab.TRANSACTIONS -> TransactionsScreen(
+                                        transactions = data.transactions,
+                                        customCategories = customCats,
+                                        activeMonth = activeMonth,
+                                        filters = filters,
+                                        currencyId = prefs.currencyId,
+                                        languageId = prefs.languageId,
+                                        t = t,
+                                        onUpdateFilters = viewModel::updateFilters,
+                                        onResetFilters = viewModel::resetFilters,
+                                        onExportCsv = { rows ->
+                                            pendingCsvRows = rows
+                                            exportCsvLauncher.launch("moneytrack-transactions-${getTodayIso()}.csv")
+                                        },
+                                        onNewTransaction = { viewModel.openNewTransaction(TransactionType.EXPENSE) },
+                                        onEditTransaction = viewModel::openEditTransaction,
+                                        onPreviewImage = { img, title -> previewImagePayload = img to title },
+                                        onDeleteTransaction = viewModel::deleteTransaction
+                                    )
 
-                                NavTab.BUDGET -> BudgetScreen(
-                                    transactions = data.transactions,
-                                    budgetsByMonth = data.ledger.budgetsByMonth,
-                                    customCategories = customCats,
-                                    activeMonth = activeMonth,
-                                    currencyId = prefs.currencyId,
-                                    languageId = prefs.languageId,
-                                    t = t,
-                                    onSelectMonth = viewModel::setActiveMonth,
-                                    onUpdateBudgetLimit = viewModel::updateBudgetLimit,
-                                    onDeleteCategoryFromMonth = viewModel::deleteBudgetCategoryFromMonth,
-                                    onRestoreCategory = viewModel::restoreBudgetCategory,
-                                    onRestoreAllDeleted = viewModel::restoreAllDeletedBudgetCategories,
-                                    onResetDefaultBudgets = viewModel::resetMonthBudgetsToDefault,
-                                    onOpenAddCustomCategory = {
-                                        viewModel.openCustomize(com.example.model.CustomizeTab.TAGS)
-                                    }
-                                )
+                                    NavTab.BUDGET -> BudgetScreen(
+                                        transactions = data.transactions,
+                                        budgetsByMonth = data.ledger.budgetsByMonth,
+                                        customCategories = customCats,
+                                        activeMonth = activeMonth,
+                                        currencyId = prefs.currencyId,
+                                        languageId = prefs.languageId,
+                                        t = t,
+                                        onSelectMonth = viewModel::setActiveMonth,
+                                        onUpdateBudgetLimit = viewModel::updateBudgetLimit,
+                                        onDeleteCategoryFromMonth = viewModel::deleteBudgetCategoryFromMonth,
+                                        onRestoreCategory = viewModel::restoreBudgetCategory,
+                                        onRestoreAllDeleted = viewModel::restoreAllDeletedBudgetCategories,
+                                        onResetDefaultBudgets = viewModel::resetMonthBudgetsToDefault,
+                                        onOpenAddCustomCategory = {
+                                            viewModel.openCustomize(CustomizeTab.TAGS)
+                                        }
+                                    )
 
-                                NavTab.STATISTICS -> StatisticsScreen(
-                                    transactions = data.transactions,
-                                    customCategories = customCats,
-                                    activeMonth = activeMonth,
-                                    currencyId = prefs.currencyId,
-                                    languageId = prefs.languageId,
-                                    t = t,
-                                    onSelectMonth = viewModel::setActiveMonth
-                                )
+                                    NavTab.STATISTICS -> StatisticsScreen(
+                                        transactions = data.transactions,
+                                        customCategories = customCats,
+                                        activeMonth = activeMonth,
+                                        currencyId = prefs.currencyId,
+                                        languageId = prefs.languageId,
+                                        t = t,
+                                        onSelectMonth = viewModel::setActiveMonth
+                                    )
+                                }
                             }
 
                             if (showTxSheet) {
@@ -494,6 +537,7 @@ private fun MainAppScaffold(
                                     languageId = prefs.languageId,
                                     t = t,
                                     onDismiss = viewModel::closeTransactionSheet,
+                                    onCompressImage = viewModel::compressTransactionImage,
                                     onSave = viewModel::saveTransaction,
                                     onDelete = viewModel::deleteTransaction
                                 )
@@ -562,6 +606,14 @@ private fun MainAppScaffold(
                                     onImportBackupJson = viewModel::importBackupJson,
                                     onRestoreSample = viewModel::restoreSampleData,
                                     onClearAll = viewModel::clearAllTransactions
+                                )
+                            }
+
+                            previewImagePayload?.let { (imageData, title) ->
+                                ImagePreviewDialog(
+                                    imageData = imageData,
+                                    title = title,
+                                    onDismiss = { previewImagePayload = null }
                                 )
                             }
                         }

@@ -19,12 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -49,6 +48,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.FluidButton
+import com.example.ui.components.GlassAmbientBackground
 import com.example.ui.theme.MoneyTrackThemeTokens
 
 @Composable
@@ -61,20 +62,16 @@ fun AuthScreen(
     val scroll = rememberScrollState()
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.heroTint.copy(alpha = 0.65f),
-                        colors.background,
-                        colors.background
-                    )
-                )
-            )
-            .safeDrawingPadding(),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
+        GlassAmbientBackground(modifier = Modifier.fillMaxSize())
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
+            contentAlignment = Alignment.Center
+        ) {
         Column(
             modifier = Modifier
                 .widthIn(max = 480.dp)
@@ -153,7 +150,11 @@ fun AuthScreen(
                 color = colors.glassSurface,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, colors.glassBorder, RoundedCornerShape(24.dp))
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(listOf(colors.glassHighlightBorder, colors.glassBorder)),
+                        RoundedCornerShape(24.dp)
+                    )
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -194,7 +195,7 @@ fun AuthScreen(
                 }
             }
 
-            Button(
+            FluidButton(
                 onClick = onGoogleSignInClick,
                 enabled = !isSigningIn,
                 shape = RoundedCornerShape(18.dp),
@@ -220,7 +221,7 @@ fun AuthScreen(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.Login,
+                        imageVector = Icons.AutoMirrored.Rounded.Login,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
@@ -247,6 +248,7 @@ fun AuthScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textMuted
                 )
+            }
             }
         }
     }

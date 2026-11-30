@@ -165,6 +165,7 @@ test("Owner bootstrap flow (ledger -> user profile -> invite -> month bucket) su
             description: "Lunch",
             date: "2026-11-28",
             createdAt: 1700000000000,
+            imageData: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/",
             updatedByUid: ALICE_UID,
           },
         },

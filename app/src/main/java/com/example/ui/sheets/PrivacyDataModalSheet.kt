@@ -2,6 +2,9 @@ package com.example.ui.sheets
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,14 +23,11 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Upload
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,6 +43,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.FluidButton
+import com.example.ui.components.FluidIconButton
+import com.example.ui.components.FluidOutlinedButton
+import com.example.ui.components.FluidSurface
 import com.example.ui.theme.MoneyTrackThemeTokens
 import com.example.util.UITranslations
 import com.example.util.getTodayIso
@@ -103,13 +107,14 @@ fun PrivacyDataModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.glassSurface
+        containerColor = colors.glassSurfaceElevated
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(bottom = 28.dp)
+                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -133,7 +138,7 @@ fun PrivacyDataModalSheet(
                     }
                     Text(t.modals.privacyTitle, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                 }
-                IconButton(onClick = onDismiss) {
+                FluidIconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close", tint = colors.textMuted)
                 }
             }
@@ -198,13 +203,13 @@ fun PrivacyDataModalSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    FluidOutlinedButton(
                         onClick = { confirmClear = false },
                         modifier = Modifier.weight(1f).height(48.dp)
                     ) {
                         Text(t.transactions.cancel)
                     }
-                    Button(
+                    FluidButton(
                         onClick = {
                             confirmClear = false
                             onClearAll()
@@ -221,7 +226,7 @@ fun PrivacyDataModalSheet(
                     }
                 }
             } else {
-                Surface(
+                FluidSurface(
                     onClick = { confirmClear = true },
                     shape = RoundedCornerShape(16.dp),
                     color = colors.expenseBg,
@@ -249,7 +254,7 @@ private fun PrivacyActionRow(
     onClick: () -> Unit
 ) {
     val colors = MoneyTrackThemeTokens.colors
-    Surface(
+    FluidSurface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = colors.glassInset,

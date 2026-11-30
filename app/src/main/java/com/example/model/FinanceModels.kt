@@ -202,7 +202,8 @@ data class Transaction(
     val description: String,
     val date: String, // YYYY-MM-DD
     val createdAt: Long,
-    val updatedByUid: String? = null
+    val updatedByUid: String? = null,
+    val imageData: String? = null
 ) {
     val transactionType: TransactionType
         get() = TransactionType.fromValue(type)

@@ -230,7 +230,14 @@ data class ModalsTranslations(
     val continueGoogle: String,
     val signingIn: String,
     val signOut: String,
-    val offlineBanner: String
+    val offlineBanner: String,
+    val receiptPhoto: String,
+    val attachImage: String,
+    val attachmentHint: String,
+    val changeImage: String,
+    val removeImage: String,
+    val compressingImage: String,
+    val tapToPreview: String
 )
 
 data class ValidationTranslations(
@@ -441,7 +448,14 @@ private val EN = UITranslations(
         continueGoogle = "Continue with Google",
         signingIn = "Signing in...",
         signOut = "Sign Out",
-        offlineBanner = "Offline — cached changes will sync automatically"
+        offlineBanner = "Offline — cached changes will sync automatically",
+        receiptPhoto = "Attachment / Receipt (Optional)",
+        attachImage = "Attach Image",
+        attachmentHint = "Add a receipt, invoice, or proof photo",
+        changeImage = "Change",
+        removeImage = "Remove",
+        compressingImage = "Optimizing image...",
+        tapToPreview = "Tap to view full image"
     ),
     validation = ValidationTranslations(
         amountPositive = "Enter a valid amount greater than zero.",
@@ -638,7 +652,14 @@ private val ID = EN.copy(
         continueGoogle = "Lanjutkan dengan Google",
         signingIn = "Sedang masuk...",
         signOut = "Keluar",
-        offlineBanner = "Mode luring — perubahan akan tersinkron otomatis"
+        offlineBanner = "Mode luring — perubahan akan tersinkron otomatis",
+        receiptPhoto = "Lampiran Foto / Struk (Opsional)",
+        attachImage = "Lampirkan Foto",
+        attachmentHint = "Tambahkan foto struk, nota, atau bukti transaksi",
+        changeImage = "Ganti",
+        removeImage = "Hapus",
+        compressingImage = "Mengoptimalkan foto...",
+        tapToPreview = "Ketuk untuk pratinjau penuh"
     ),
     validation = ValidationTranslations(
         amountPositive = "Masukkan nominal valid lebih dari nol.",
@@ -728,7 +749,14 @@ private val MS = EN.copy(
         savedSoFar = "Terkumpul",
         createSavingsGoal = "Cipta Matlamat",
         saveGoalChanges = "Simpan Matlamat",
-        offlineBanner = "Mod luar talian — perubahan akan disegerak automatik"
+        offlineBanner = "Mod luar talian — perubahan akan disegerak automatik",
+        receiptPhoto = "Lampiran Foto / Resit (Pilihan)",
+        attachImage = "Lampirkan Gambar",
+        attachmentHint = "Tambah gambar resit atau bukti transaksi",
+        changeImage = "Tukar",
+        removeImage = "Buang",
+        compressingImage = "Mengoptimumkan gambar...",
+        tapToPreview = "Ketik untuk pratonton penuh"
     )
 )
 
@@ -873,7 +901,14 @@ private val JA = EN.copy(
         savedSoFar = "現在の積立額",
         createSavingsGoal = "目標を作成",
         saveGoalChanges = "目標を保存",
-        offlineBanner = "オフラインモード — オンライン時に同期されます"
+        offlineBanner = "オフラインモード — オンライン時に同期されます",
+        receiptPhoto = "添付画像 / レシート（任意）",
+        attachImage = "画像を添付",
+        attachmentHint = "レシートや明細の写真を追加",
+        changeImage = "変更",
+        removeImage = "削除",
+        compressingImage = "画像を最適化中...",
+        tapToPreview = "タップして拡大表示"
     )
 )
 
@@ -957,7 +992,14 @@ private val ES = EN.copy(
         savedSoFar = "Ahorrado",
         createSavingsGoal = "Crear Meta",
         saveGoalChanges = "Guardar Meta",
-        offlineBanner = "Modo sin conexión — se sincronizará al volver"
+        offlineBanner = "Modo sin conexión — se sincronizará al volver",
+        receiptPhoto = "Imagen / Recibo (Opcional)",
+        attachImage = "Adjuntar Imagen",
+        attachmentHint = "Añade una foto del recibo o comprobante",
+        changeImage = "Cambiar",
+        removeImage = "Quitar",
+        compressingImage = "Optimizando imagen...",
+        tapToPreview = "Toca para ampliar"
     )
 )
 
@@ -1041,7 +1083,14 @@ private val FR = EN.copy(
         savedSoFar = "Épargné",
         createSavingsGoal = "Créer l'Objectif",
         saveGoalChanges = "Enregistrer l'Objectif",
-        offlineBanner = "Mode hors ligne — synchro automatique au retour"
+        offlineBanner = "Mode hors ligne — synchro automatique au retour",
+        receiptPhoto = "Photo / Reçu (Optionnel)",
+        attachImage = "Joindre une image",
+        attachmentHint = "Ajoutez une photo de reçu ou justificatif",
+        changeImage = "Changer",
+        removeImage = "Retirer",
+        compressingImage = "Optimisation de l'image...",
+        tapToPreview = "Appuyer pour agrandir"
     )
 )
 

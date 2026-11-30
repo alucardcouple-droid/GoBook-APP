@@ -37,12 +37,15 @@ import com.example.model.TransactionFilters
 import com.example.model.TransactionType
 import com.example.model.UiState
 import com.example.util.compressUriToAvatarDataUrl
+import com.example.util.compressUriToTransactionImageDataUrl
 import com.example.util.getCurrencyConfig
 import com.example.util.getTodayIso
 import com.example.util.translateCategory
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -269,12 +272,17 @@ class MainViewModel(
 
     // --- Transactions ---
 
+    suspend fun compressTransactionImage(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
+        compressUriToTransactionImageDataUrl(appContext, uri)
+    }
+
     fun saveTransaction(
         amount: Long,
         type: TransactionType,
         category: String,
         description: String,
         date: String,
+        imageData: String?,
         existing: Transaction?
     ) {
         val data = (uiState.value as? UiState.Success)?.data ?: return
@@ -286,7 +294,8 @@ class MainViewModel(
             category = category,
             description = description.trim(),
             date = date,
-            createdAt = existing?.createdAt ?: System.currentTimeMillis()
+            createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+            imageData = imageData
         )
         viewModelScope.launch {
             syncRepo.saveTransaction(

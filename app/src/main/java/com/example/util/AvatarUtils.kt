@@ -89,6 +89,58 @@ fun compressUriToAvatarDataUrl(context: Context, uri: Uri): Result<String> = run
     error("Selected photo is too large even after compression.")
 }
 
+private val TRANSACTION_IMAGE_REGEX =
+    Regex("^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$")
+
+fun isValidTransactionImageValue(value: String?): Boolean =
+    value != null && value.length in 1..45000 && TRANSACTION_IMAGE_REGEX.matches(value)
+
+fun compressUriToTransactionImageDataUrl(context: Context, uri: Uri): Result<String> = runCatching {
+    val decoded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val maxDim = maxOf(info.size.width, info.size.height)
+            if (maxDim > 720) {
+                val scale = 720f / maxDim.toFloat()
+                decoder.setTargetSize(
+                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                    (info.size.height * scale).toInt().coerceAtLeast(1)
+                )
+            }
+        }
+    } else {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream)
+        } ?: error("Could not read selected image.")
+    }
+
+    val srcW = decoded.width.coerceAtLeast(1)
+    val srcH = decoded.height.coerceAtLeast(1)
+    val maxEdges = listOf(480, 384, 300, 240)
+    val qualities = listOf(80, 68, 54, 42)
+    for (edge in maxEdges) {
+        val scale = if (maxOf(srcW, srcH) > edge) edge.toFloat() / maxOf(srcW, srcH).toFloat() else 1f
+        val targetW = (srcW * scale).toInt().coerceAtLeast(1)
+        val targetH = (srcH * scale).toInt().coerceAtLeast(1)
+        val scaled = if (targetW != srcW || targetH != srcH) {
+            Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+        } else {
+            decoded
+        }
+        for (quality in qualities) {
+            val out = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            val dataUrl = "data:image/jpeg;base64,$b64"
+            if (dataUrl.length <= 42_000 && isValidTransactionImageValue(dataUrl)) {
+                return@runCatching dataUrl
+            }
+        }
+    }
+    error("Selected photo is too large even after compression.")
+}
+
 fun decodeAvatarBitmap(dataUrl: String): Bitmap? {
     if (!dataUrl.startsWith("data:image/")) return null
     val commaIdx = dataUrl.indexOf(',')

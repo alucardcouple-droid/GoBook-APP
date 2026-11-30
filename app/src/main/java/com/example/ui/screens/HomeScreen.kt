@@ -1,9 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,15 +34,14 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,11 +65,15 @@ import com.example.model.TransactionFilters
 import com.example.model.TransactionType
 import com.example.ui.components.AvatarBadge
 import com.example.ui.components.CategoryIconBadge
+import com.example.ui.components.FluidButton
+import com.example.ui.components.FluidOutlinedButton
+import com.example.ui.components.FluidSurface
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassHeroCard
 import com.example.ui.components.IncomeExpenseChart
 import com.example.ui.components.MonthSelector
 import com.example.ui.components.TransactionRow
+import com.example.ui.components.fluidPressScale
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MoneyTrackThemeTokens
 import com.example.util.UITranslations
@@ -94,6 +101,7 @@ fun HomeScreen(
     onSelectMonth: (String) -> Unit,
     onAddTransaction: (TransactionType) -> Unit,
     onEditTransaction: (Transaction) -> Unit,
+    onPreviewImage: (String, String) -> Unit,
     onOpenGoal: (SavingsGoal?) -> Unit,
     onOpenAccountSync: () -> Unit,
     onNavigateTab: (NavTab) -> Unit,
@@ -249,7 +257,7 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            OutlinedButton(
+                            FluidOutlinedButton(
                                 onClick = { onAddTransaction(TransactionType.EXPENSE) },
                                 shape = RoundedCornerShape(16.dp),
                                 border = BorderStroke(1.dp, colors.expense.copy(alpha = 0.35f)),
@@ -276,7 +284,7 @@ fun HomeScreen(
                                 )
                             }
 
-                            Button(
+                            FluidButton(
                                 onClick = { onAddTransaction(TransactionType.INCOME) },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
@@ -397,7 +405,7 @@ fun HomeScreen(
                                     color = colors.textMuted
                                 )
                             }
-                            Surface(
+                            FluidSurface(
                                 onClick = { onOpenGoal(null) },
                                 shape = RoundedCornerShape(12.dp),
                                 color = colors.accentTintBg,
@@ -432,6 +440,7 @@ fun HomeScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(colors.glassInset)
+                                    .border(1.dp, colors.glassBorder, RoundedCornerShape(18.dp))
                                     .padding(18.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -447,7 +456,7 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.textMuted
                                 )
-                                OutlinedButton(onClick = { onOpenGoal(null) }) {
+                                FluidOutlinedButton(onClick = { onOpenGoal(null) }) {
                                     Text(t.home.createFirstGoal)
                                 }
                             }
@@ -541,11 +550,15 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.titleLarge,
                                 color = colors.textPrimary
                             )
+                            val viewAllInteraction = remember { MutableInteractionSource() }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
+                                    .fluidPressScale(viewAllInteraction, pressedScale = 0.94f)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onNavigateTab(NavTab.TRANSACTIONS) }
+                                    .clickable(interactionSource = viewAllInteraction, indication = androidx.compose.material3.ripple()) {
+                                        onNavigateTab(NavTab.TRANSACTIONS)
+                                    }
                                     .padding(horizontal = 8.dp, vertical = 6.dp)
                             ) {
                                 Text(
@@ -570,6 +583,7 @@ fun HomeScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(colors.glassInset)
+                                    .border(1.dp, colors.glassBorder, RoundedCornerShape(18.dp))
                                     .padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -579,7 +593,7 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.textMuted
                                 )
-                                OutlinedButton(onClick = { onAddTransaction(TransactionType.EXPENSE) }) {
+                                FluidOutlinedButton(onClick = { onAddTransaction(TransactionType.EXPENSE) }) {
                                     Text(t.home.addFirstTransaction)
                                 }
                             }
@@ -591,7 +605,8 @@ fun HomeScreen(
                                         customCategories = customCategories,
                                         currencyId = currencyId,
                                         languageId = languageId,
-                                        onClick = { onEditTransaction(tx) }
+                                        onClick = { onEditTransaction(tx) },
+                                        onPreviewImage = onPreviewImage
                                     )
                                 }
                             }
@@ -651,13 +666,18 @@ private fun SavingsGoalCard(
 ) {
     val colors = MoneyTrackThemeTokens.colors
     val progress = remember(goal) { calculateGoalProgress(goal) }
+    val animProgress by animateFloatAsState(
+        targetValue = (progress.percentage / 100f).coerceIn(0f, 1f),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "goalCardProgress"
+    )
     val palette = CATEGORY_COLOR_PALETTE[goal.colorId]?.accentHex ?: colors.accent
 
-    Surface(
+    FluidSurface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = colors.glassInset,
-        border = BorderStroke(1.dp, colors.glassBorder),
+        border = BorderStroke(1.dp, colors.glassHighlightBorder.copy(alpha = 0.45f)),
         modifier = Modifier.width(236.dp)
     ) {
         Column(
@@ -713,7 +733,7 @@ private fun SavingsGoalCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 LinearProgressIndicator(
-                    progress = { (progress.percentage / 100f).coerceIn(0f, 1f) },
+                    progress = { animProgress },
                     color = palette,
                     trackColor = colors.divider,
                     modifier = Modifier
@@ -895,8 +915,13 @@ private fun HomeBudgetOverviewCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        val animOverall by animateFloatAsState(
+            targetValue = (overallPercentage / 100f).coerceIn(0f, 1f),
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            label = "homeBudgetProgress"
+        )
         LinearProgressIndicator(
-            progress = { (overallPercentage / 100f).coerceIn(0f, 1f) },
+            progress = { animOverall },
             color = statusColor,
             trackColor = colors.divider,
             modifier = Modifier

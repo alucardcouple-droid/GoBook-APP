@@ -1,5 +1,9 @@
 package com.example.ui.sheets
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,15 +32,13 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -72,6 +74,9 @@ import com.example.model.LanguageId
 import com.example.model.ThemeId
 import com.example.model.TransactionType
 import com.example.ui.components.CategoryIconBadge
+import com.example.ui.components.FluidButton
+import com.example.ui.components.FluidIconButton
+import com.example.ui.components.FluidSurface
 import com.example.ui.components.categoryIconVector
 import com.example.ui.theme.FONT_SIZE_OPTIONS
 import com.example.ui.theme.FONT_WEIGHT_OPTIONS
@@ -130,14 +135,15 @@ fun CustomizeModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.glassSurface
+        containerColor = colors.glassSurfaceElevated
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(bottom = 28.dp)
+                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
@@ -157,14 +163,14 @@ fun CustomizeModalSheet(
                             .background(colors.accentTintBg),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = colors.accentText)
+                        Icon(Icons.Rounded.Settings, contentDescription = null, tint = colors.accentText)
                     }
                     Column {
                         Text(t.customize.title, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                         Text(t.customize.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
                     }
                 }
-                IconButton(onClick = onDismiss) {
+                FluidIconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close", tint = colors.textMuted)
                 }
             }
@@ -175,6 +181,7 @@ fun CustomizeModalSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(colors.glassInset)
+                    .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -185,10 +192,16 @@ fun CustomizeModalSheet(
                     CustomizeTab.TAGS to t.customize.tabTags
                 ).forEach { (tab, label) ->
                     val active = activeTab == tab
-                    Surface(
+                    val tabBg by animateColorAsState(
+                        targetValue = if (active) colors.accent else colors.glassInset,
+                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                        label = "customizeTabBg"
+                    )
+                    FluidSurface(
                         onClick = { activeTab = tab },
                         shape = RoundedCornerShape(11.dp),
-                        color = if (active) colors.accent else colors.glassInset,
+                        color = tabBg,
+                        border = null,
                         modifier = Modifier.weight(1f).height(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -218,7 +231,7 @@ fun CustomizeModalSheet(
                             ColorMode.LIGHT to Pair(t.customize.lightMode, Icons.Rounded.LightMode)
                         ).forEach { (mode, info) ->
                             val active = preferences.colorMode == mode
-                            Surface(
+                            FluidSurface(
                                 onClick = { onSetColorMode(mode) },
                                 shape = RoundedCornerShape(16.dp),
                                 color = if (active) colors.accentTintBg else colors.glassInset,
@@ -263,7 +276,7 @@ fun CustomizeModalSheet(
                     ) {
                         THEME_PRESETS.forEach { preset ->
                             val active = preferences.themeId == preset.id
-                            Surface(
+                            FluidSurface(
                                 onClick = { onSetTheme(preset.id) },
                                 shape = RoundedCornerShape(18.dp),
                                 color = if (active) colors.accentTintBg else colors.glassInset,
@@ -347,7 +360,7 @@ fun CustomizeModalSheet(
                     ) {
                         FONT_SIZE_OPTIONS.forEach { opt ->
                             val active = preferences.fontSize == opt.id
-                            Surface(
+                            FluidSurface(
                                 onClick = { onSetFontSize(opt.id) },
                                 shape = RoundedCornerShape(16.dp),
                                 color = if (active) colors.accentTintBg else colors.glassInset,
@@ -369,7 +382,7 @@ fun CustomizeModalSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FONT_WEIGHT_OPTIONS.forEach { opt ->
                             val active = preferences.fontWeight == opt.id
-                            Surface(
+                            FluidSurface(
                                 onClick = { onSetFontWeight(opt.id) },
                                 shape = RoundedCornerShape(16.dp),
                                 color = if (active) colors.accentTintBg else colors.glassInset,
@@ -402,7 +415,7 @@ fun CustomizeModalSheet(
                     ) {
                         LANGUAGE_OPTIONS.forEach { langOpt ->
                             val active = preferences.languageId == langOpt.id
-                            Surface(
+                            FluidSurface(
                                 onClick = { onSetLanguage(langOpt.id) },
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (active) colors.accentTintBg else colors.glassInset,
@@ -435,7 +448,7 @@ fun CustomizeModalSheet(
                     ) {
                         CURRENCY_OPTIONS.forEach { currOpt ->
                             val active = preferences.currencyId == currOpt.id
-                            Surface(
+                            FluidSurface(
                                 onClick = { onSetCurrency(currOpt.id) },
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (active) colors.accentTintBg else colors.glassInset,
@@ -482,7 +495,7 @@ fun CustomizeModalSheet(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Box(modifier = Modifier.weight(1f)) {
-                                    Surface(
+                                    FluidSurface(
                                         onClick = { fromMenuOpen = true },
                                         shape = RoundedCornerShape(12.dp),
                                         color = colors.glassSurface,
@@ -506,7 +519,7 @@ fun CustomizeModalSheet(
                                     }
                                 }
 
-                                IconButton(
+                                FluidIconButton(
                                     onClick = {
                                         val tmp = convFrom
                                         convFrom = convTo
@@ -517,7 +530,7 @@ fun CustomizeModalSheet(
                                 }
 
                                 Box(modifier = Modifier.weight(1f)) {
-                                    Surface(
+                                    FluidSurface(
                                         onClick = { toMenuOpen = true },
                                         shape = RoundedCornerShape(12.dp),
                                         color = colors.glassSurface,
@@ -563,6 +576,7 @@ fun CustomizeModalSheet(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(colors.glassInset)
+                            .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
                             .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -571,10 +585,16 @@ fun CustomizeModalSheet(
                             TransactionType.INCOME to t.transactions.income
                         ).forEach { (typeOpt, label) ->
                             val active = catType == typeOpt
-                            Surface(
+                            val pillBg by animateColorAsState(
+                                targetValue = if (active) colors.accent else colors.glassInset,
+                                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                label = "customCatTypeBg"
+                            )
+                            FluidSurface(
                                 onClick = { catType = typeOpt },
                                 shape = RoundedCornerShape(11.dp),
-                                color = if (active) colors.accent else colors.glassInset,
+                                color = pillBg,
+                                border = null,
                                 modifier = Modifier.weight(1f).height(38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -660,7 +680,7 @@ fun CustomizeModalSheet(
                         Text(it, style = MaterialTheme.typography.labelSmall, color = colors.expense)
                     }
 
-                    Button(
+                    FluidButton(
                         onClick = {
                             val err = validateCustomCategoryInput(catName, customCategories)
                             if (err != null) {
@@ -724,7 +744,7 @@ fun CustomizeModalSheet(
                                                 color = colors.textMuted
                                             )
                                         }
-                                        IconButton(onClick = { onDeleteCustomCategory(cat.id) }) {
+                                        FluidIconButton(onClick = { onDeleteCustomCategory(cat.id) }) {
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
                                                 contentDescription = "Delete ${cat.name}",

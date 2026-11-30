@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,13 +29,10 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +60,10 @@ import com.example.model.CustomCategory
 import com.example.model.LanguageId
 import com.example.model.Transaction
 import com.example.ui.components.CategoryIconBadge
+import com.example.ui.components.FluidButton
+import com.example.ui.components.FluidIconButton
+import com.example.ui.components.FluidOutlinedButton
+import com.example.ui.components.FluidSurface
 import com.example.ui.components.GlassCard
 import com.example.ui.components.MonthSelector
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -156,7 +160,7 @@ fun BudgetScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        FluidOutlinedButton(
                             onClick = onResetDefaultBudgets,
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, colors.glassBorder),
@@ -171,7 +175,7 @@ fun BudgetScreen(
                             Text(t.budget.restore)
                         }
 
-                        Button(
+                        FluidButton(
                             onClick = onOpenAddCustomCategory,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -222,7 +226,7 @@ fun BudgetScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             progress.deletedCategories.forEach { cat ->
-                                Surface(
+                                FluidSurface(
                                     onClick = { onRestoreCategory(cat) },
                                     shape = RoundedCornerShape(999.dp),
                                     color = colors.accentTintBg,
@@ -302,8 +306,13 @@ fun BudgetScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    val animOverall by animateFloatAsState(
+                        targetValue = (progress.overallPercentage / 100f).coerceIn(0f, 1f),
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "budgetOverallProgress"
+                    )
                     LinearProgressIndicator(
-                        progress = { (progress.overallPercentage / 100f).coerceIn(0f, 1f) },
+                        progress = { animOverall },
                         color = statusColor,
                         trackColor = colors.divider,
                         modifier = Modifier
@@ -365,7 +374,7 @@ fun BudgetScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textMuted
                             )
-                            Button(onClick = onResetDefaultBudgets) {
+                            FluidButton(onClick = onResetDefaultBudgets) {
                                 Text(t.budget.restoreBudgets)
                             }
                         }
@@ -418,7 +427,7 @@ fun BudgetScreen(
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
+                                FluidIconButton(
                                     onClick = {
                                         editingCategory = status.category
                                         limitInput = formatMoneyInputString(status.limit.toString(), currencyId)
@@ -433,7 +442,7 @@ fun BudgetScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                                IconButton(
+                                FluidIconButton(
                                     onClick = { onDeleteCategoryFromMonth(status.category) },
                                     modifier = Modifier.minimumInteractiveComponentSize().size(38.dp)
                                 ) {
@@ -449,8 +458,13 @@ fun BudgetScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
+                        val animCatProgress by animateFloatAsState(
+                            targetValue = (status.percentage / 100f).coerceIn(0f, 1f),
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "budgetCatProgress"
+                        )
                         LinearProgressIndicator(
-                            progress = { (status.percentage / 100f).coerceIn(0f, 1f) },
+                            progress = { animCatProgress },
                             color = barColor,
                             trackColor = colors.divider,
                             modifier = Modifier
@@ -519,7 +533,7 @@ fun BudgetScreen(
                 }
             },
             confirmButton = {
-                Button(
+                FluidButton(
                     onClick = {
                         val parsed = parseMoneyInput(limitInput, currencyId)
                         if (parsed <= 0L) {

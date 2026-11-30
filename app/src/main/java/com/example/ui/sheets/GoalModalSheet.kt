@@ -1,5 +1,10 @@
 package com.example.ui.sheets
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,18 +30,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +61,10 @@ import com.example.data.CATEGORY_COLOR_PALETTE
 import com.example.model.CategoryColorId
 import com.example.model.CurrencyId
 import com.example.model.SavingsGoal
+import com.example.ui.components.FluidButton
+import com.example.ui.components.FluidIconButton
+import com.example.ui.components.FluidOutlinedButton
+import com.example.ui.components.FluidSurface
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MoneyTrackThemeTokens
 import com.example.util.UITranslations
@@ -123,14 +129,15 @@ fun GoalModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.glassSurface
+        containerColor = colors.glassSurfaceElevated
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(bottom = 28.dp)
+                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -150,7 +157,7 @@ fun GoalModalSheet(
                         color = colors.textMuted
                     )
                 }
-                IconButton(onClick = onDismiss) {
+                FluidIconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close", tint = colors.textMuted)
                 }
             }
@@ -161,6 +168,7 @@ fun GoalModalSheet(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(colors.glassInset)
+                        .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -169,10 +177,16 @@ fun GoalModalSheet(
                         "edit" to t.modals.editTarget
                     ).forEach { (tabKey, label) ->
                         val active = activeTab == tabKey
-                        Surface(
+                        val tabBg by animateColorAsState(
+                            targetValue = if (active) colors.accent else colors.glassInset,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "goalTabBg"
+                        )
+                        FluidSurface(
                             onClick = { activeTab = tabKey },
                             shape = RoundedCornerShape(11.dp),
-                            color = if (active) colors.accent else colors.glassInset,
+                            color = tabBg,
+                            border = null,
                             modifier = Modifier.weight(1f).height(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -217,8 +231,13 @@ fun GoalModalSheet(
                             style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFontFamily),
                             color = colors.textPrimary
                         )
+                        val animProgress by animateFloatAsState(
+                            targetValue = (progress.percentage / 100f).coerceIn(0f, 1f),
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "goalSheetProgress"
+                        )
                         LinearProgressIndicator(
-                            progress = { (progress.percentage / 100f).coerceIn(0f, 1f) },
+                            progress = { animProgress },
                             color = colors.accent,
                             trackColor = colors.divider,
                             modifier = Modifier
@@ -238,7 +257,7 @@ fun GoalModalSheet(
                         "withdraw" to t.modals.withdraw
                     ).forEach { (mKey, label) ->
                         val active = contributeMode == mKey
-                        Surface(
+                        FluidSurface(
                             onClick = {
                                 contributeMode = mKey
                                 contributeError = null
@@ -292,7 +311,7 @@ fun GoalModalSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     cfg.quickGoalAmounts.forEach { preset ->
-                        Surface(
+                        FluidSurface(
                             onClick = {
                                 val next = parseMoneyInput(deltaInput, currencyId) + preset.value
                                 deltaInput = formatMoneyInputString(next.toString(), currencyId)
@@ -331,7 +350,7 @@ fun GoalModalSheet(
                     )
                 }
 
-                Button(
+                FluidButton(
                     onClick = {
                         val delta = parseMoneyInput(deltaInput, currencyId)
                         if (delta <= 0L) {
@@ -410,7 +429,7 @@ fun GoalModalSheet(
                     onValueChange = { targetDate = it.take(10) },
                     label = { Text(t.modals.targetDateOptional) },
                     trailingIcon = {
-                        IconButton(onClick = { showDatePicker = true }) {
+                        FluidIconButton(onClick = { showDatePicker = true }) {
                             Icon(Icons.Rounded.CalendarMonth, contentDescription = "Pick target date", tint = colors.accentText)
                         }
                     },
@@ -442,7 +461,7 @@ fun GoalModalSheet(
                     }
                 }
 
-                Button(
+                FluidButton(
                     onClick = {
                         val targetVal = parseMoneyInput(targetInput, currencyId)
                         val savedVal = parseMoneyInput(savedInput, currencyId)
@@ -472,13 +491,13 @@ fun GoalModalSheet(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            OutlinedButton(
+                            FluidOutlinedButton(
                                 onClick = { confirmDelete = false },
                                 modifier = Modifier.weight(1f).height(46.dp)
                             ) {
                                 Text(t.modals.keepGoal)
                             }
-                            Button(
+                            FluidButton(
                                 onClick = { onDeleteGoal(editing.id) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.expense,
@@ -490,7 +509,7 @@ fun GoalModalSheet(
                             }
                         }
                     } else {
-                        OutlinedButton(
+                        FluidOutlinedButton(
                             onClick = { confirmDelete = true },
                             border = BorderStroke(1.dp, colors.expense.copy(alpha = 0.4f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.expense),

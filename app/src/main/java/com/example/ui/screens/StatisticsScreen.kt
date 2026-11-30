@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +37,7 @@ import com.example.model.LanguageId
 import com.example.model.Transaction
 import com.example.model.TransactionType
 import com.example.ui.components.CategoryDonutChart
+import com.example.ui.components.FluidSurface
 import com.example.ui.components.GlassCard
 import com.example.ui.components.IncomeExpenseChart
 import com.example.ui.components.MonthSelector
@@ -261,6 +265,7 @@ fun StatisticsScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(colors.glassInset)
+                                .border(1.dp, colors.glassBorder, RoundedCornerShape(12.dp))
                                 .padding(3.dp),
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
@@ -269,10 +274,16 @@ fun StatisticsScreen(
                                 TransactionType.INCOME to t.statistics.income
                             ).forEach { (typeOpt, label) ->
                                 val active = breakdownType == typeOpt
-                                Surface(
+                                val pillBg by animateColorAsState(
+                                    targetValue = if (active) colors.accent else colors.glassInset,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                    label = "statsBreakdownToggle"
+                                )
+                                FluidSurface(
                                     onClick = { breakdownType = typeOpt },
                                     shape = RoundedCornerShape(9.dp),
-                                    color = if (active) colors.accent else colors.glassInset
+                                    color = pillBg,
+                                    border = null
                                 ) {
                                     Text(
                                         text = label,

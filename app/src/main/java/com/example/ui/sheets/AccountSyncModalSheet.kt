@@ -5,6 +5,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,24 +27,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.RotateLeft
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.RotateLeft
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,6 +67,10 @@ import com.example.data.CloudSyncRepository
 import com.example.model.CloudUserProfile
 import com.example.model.SharedLedger
 import com.example.ui.components.AvatarBadge
+import com.example.ui.components.FluidButton
+import com.example.ui.components.FluidIconButton
+import com.example.ui.components.FluidOutlinedButton
+import com.example.ui.components.FluidSurface
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MoneyTrackThemeTokens
 import com.example.util.FAMILY_AVATAR_PRESETS
@@ -145,14 +149,15 @@ fun AccountSyncModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.glassSurface
+        containerColor = colors.glassSurfaceElevated
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(bottom = 28.dp)
+                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -179,7 +184,7 @@ fun AccountSyncModalSheet(
                         Text("Real-time cloud sync enabled", style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
                     }
                 }
-                IconButton(onClick = onDismiss) {
+                FluidIconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close", tint = colors.textMuted)
                 }
             }
@@ -228,7 +233,7 @@ fun AccountSyncModalSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
+                            FluidSurface(
                                 onClick = {
                                     personalPhotoPicker.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -248,7 +253,7 @@ fun AccountSyncModalSheet(
                                 }
                             }
                             if (personalAvatar != "preset:p-emerald") {
-                                IconButton(
+                                FluidIconButton(
                                     onClick = {
                                         scope.launch {
                                             actionBusy = true
@@ -258,7 +263,7 @@ fun AccountSyncModalSheet(
                                     },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.Rounded.RotateLeft, contentDescription = "Reset personal avatar", tint = colors.textMuted, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Rounded.RotateLeft, contentDescription = "Reset personal avatar", tint = colors.textMuted, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -313,7 +318,7 @@ fun AccountSyncModalSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
+                            FluidSurface(
                                 onClick = {
                                     familyPhotoPicker.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -333,7 +338,7 @@ fun AccountSyncModalSheet(
                                 }
                             }
                             if (familyAvatar != "preset:f-home") {
-                                IconButton(
+                                FluidIconButton(
                                     onClick = {
                                         scope.launch {
                                             actionBusy = true
@@ -343,7 +348,7 @@ fun AccountSyncModalSheet(
                                     },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.Rounded.RotateLeft, contentDescription = "Reset family avatar", tint = colors.textMuted, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Rounded.RotateLeft, contentDescription = "Reset family avatar", tint = colors.textMuted, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -399,13 +404,13 @@ fun AccountSyncModalSheet(
                             Text(profile.email, style = MaterialTheme.typography.bodySmall, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    OutlinedButton(
+                    FluidOutlinedButton(
                         onClick = onSignOut,
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, colors.glassBorder),
                         modifier = Modifier.testTag("sign_out_button")
                     ) {
-                        Icon(Icons.Rounded.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(t.modals.signOut)
                     }
@@ -432,7 +437,7 @@ fun AccountSyncModalSheet(
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
-                            Button(
+                            FluidButton(
                                 enabled = !actionBusy && nameInput.trim().isNotEmpty(),
                                 onClick = {
                                     scope.launch {
@@ -554,7 +559,7 @@ fun AccountSyncModalSheet(
                                 modifier = Modifier.testTag("ledger_invite_code")
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Surface(
+                                FluidSurface(
                                     onClick = {
                                         clipboard.setText(AnnotatedString(ledger.inviteCode))
                                         copiedCode = true
@@ -577,7 +582,7 @@ fun AccountSyncModalSheet(
                                     }
                                 }
 
-                                Surface(
+                                FluidSurface(
                                     onClick = {
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"
@@ -628,7 +633,7 @@ fun AccountSyncModalSheet(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        Button(
+                        FluidButton(
                             enabled = !actionBusy && joinInput.length >= 6,
                             onClick = {
                                 scope.launch {
@@ -661,7 +666,7 @@ fun AccountSyncModalSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    FluidOutlinedButton(
                         enabled = !actionBusy,
                         onClick = {
                             scope.launch {
@@ -676,7 +681,7 @@ fun AccountSyncModalSheet(
                     ) {
                         Text("My Personal Wallet")
                     }
-                    OutlinedButton(
+                    FluidOutlinedButton(
                         enabled = !actionBusy,
                         border = BorderStroke(1.dp, colors.expense.copy(alpha = 0.45f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.expense),

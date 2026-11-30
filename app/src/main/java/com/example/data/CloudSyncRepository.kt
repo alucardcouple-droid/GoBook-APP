@@ -10,6 +10,7 @@ import com.example.util.MONTH_KEY_REGEX
 import com.example.util.getMonthKey
 import com.example.util.getTodayIso
 import com.example.util.isValidAvatarValue
+import com.example.util.isValidTransactionImageValue
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.DocumentSnapshot
@@ -66,7 +67,7 @@ class CloudSyncRepository(
             getTodayIso()
         }
         val cleanCreated = if (tx.createdAt > 0L) tx.createdAt else System.currentTimeMillis()
-        return mapOf(
+        val map = mutableMapOf<String, Any>(
             "id" to cleanId,
             "type" to cleanType,
             "amount" to cleanAmount,
@@ -76,6 +77,11 @@ class CloudSyncRepository(
             "createdAt" to cleanCreated,
             "updatedByUid" to user.uid
         )
+        val cleanImage = tx.imageData?.takeIf { isValidTransactionImageValue(it) }
+        if (cleanImage != null) {
+            map["imageData"] = cleanImage
+        }
+        return map
     }
 
     private fun customCategoryToMap(cat: CustomCategory): Map<String, Any> {
@@ -967,7 +973,8 @@ class CloudSyncRepository(
                 description = (m["description"] as? String) ?: "",
                 date = (m["date"] as? String) ?: "",
                 createdAt = (m["createdAt"] as? Number)?.toLong() ?: 0L,
-                updatedByUid = m["updatedByUid"] as? String
+                updatedByUid = m["updatedByUid"] as? String,
+                imageData = (m["imageData"] as? String)?.takeIf { isValidTransactionImageValue(it) }
             )
         }
     }

@@ -1,17 +1,24 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,14 +27,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Favorite
@@ -37,22 +48,24 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pets
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -63,6 +76,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -70,10 +84,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -81,6 +97,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.CATEGORY_COLOR_PALETTE
 import com.example.data.resolveCategoryMeta
 import com.example.model.CategoryColorId
@@ -101,11 +119,180 @@ import com.example.util.formatMonthLabel
 import com.example.util.shiftMonthKey
 import com.example.util.translateCategory
 
+/**
+ * Tactile spring press scale applied smoothly across interactive buttons and glass surfaces.
+ */
+fun Modifier.fluidPressScale(
+    interactionSource: InteractionSource,
+    pressedScale: Float = 0.945f,
+    pressedAlpha: Float = 0.90f
+): Modifier = composed {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.56f,
+            stiffness = 520f
+        ),
+        label = "fluidPressScale"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (isPressed) pressedAlpha else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "fluidPressAlpha"
+    )
+    this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+        this.alpha = alpha
+    }
+}
+
+@Composable
+fun FluidButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(16.dp),
+    colors: ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = MoneyTrackThemeTokens.colors.accent,
+        contentColor = MoneyTrackThemeTokens.colors.onAccent
+    ),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        colors = colors,
+        interactionSource = interactionSource,
+        contentPadding = contentPadding,
+        modifier = modifier.fluidPressScale(interactionSource, pressedScale = 0.95f),
+        content = content
+    )
+}
+
+@Composable
+fun FluidOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(16.dp),
+    border: BorderStroke? = BorderStroke(1.dp, MoneyTrackThemeTokens.colors.glassBorder),
+    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(
+        containerColor = MoneyTrackThemeTokens.colors.glassInset.copy(alpha = 0.55f),
+        contentColor = MoneyTrackThemeTokens.colors.textPrimary
+    ),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        border = border,
+        colors = colors,
+        interactionSource = interactionSource,
+        contentPadding = contentPadding,
+        modifier = modifier.fluidPressScale(interactionSource, pressedScale = 0.95f),
+        content = content
+    )
+}
+
+@Composable
+fun FluidIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        modifier = modifier.fluidPressScale(interactionSource, pressedScale = 0.90f),
+        content = content
+    )
+}
+
+@Composable
+fun FluidSurface(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(16.dp),
+    color: Color = MoneyTrackThemeTokens.colors.glassInset,
+    border: BorderStroke? = BorderStroke(1.dp, MoneyTrackThemeTokens.colors.glassBorder),
+    pressedScale: Float = 0.95f,
+    content: @Composable () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        color = color,
+        border = border,
+        interactionSource = interactionSource,
+        modifier = modifier.fluidPressScale(interactionSource, pressedScale = pressedScale),
+        content = content
+    )
+}
+
+/**
+ * Ambient multi-glow backdrop behind the frosted glass cards so glassmorphism has real depth.
+ */
+@Composable
+fun GlassAmbientBackground(modifier: Modifier = Modifier) {
+    val colors = MoneyTrackThemeTokens.colors
+    Canvas(modifier = modifier.background(colors.background)) {
+        val w = size.width
+        val h = size.height
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(colors.ambientPrimary, Color.Transparent),
+                center = Offset(w * 0.14f, h * 0.08f),
+                radius = w * 0.78f
+            ),
+            radius = w * 0.78f,
+            center = Offset(w * 0.14f, h * 0.08f)
+        )
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(colors.ambientSecondary, Color.Transparent),
+                center = Offset(w * 0.88f, h * 0.34f),
+                radius = w * 0.72f
+            ),
+            radius = w * 0.72f,
+            center = Offset(w * 0.88f, h * 0.34f)
+        )
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(colors.ambientPrimary.copy(alpha = colors.ambientPrimary.alpha * 0.65f), Color.Transparent),
+                center = Offset(w * 0.30f, h * 0.86f),
+                radius = w * 0.75f
+            ),
+            radius = w * 0.75f,
+            center = Offset(w * 0.30f, h * 0.86f)
+        )
+    }
+}
+
 fun categoryIconVector(iconId: CategoryIconId): ImageVector = when (iconId) {
     CategoryIconId.UTENSILS -> Icons.Rounded.Restaurant
     CategoryIconId.CAR -> Icons.Rounded.DirectionsCar
     CategoryIconId.SHOPPING -> Icons.Rounded.ShoppingBag
-    CategoryIconId.RECEIPT -> Icons.Rounded.ReceiptLong
+    CategoryIconId.RECEIPT -> Icons.AutoMirrored.Rounded.ReceiptLong
     CategoryIconId.WALLET -> Icons.Rounded.AccountBalanceWallet
     CategoryIconId.BRIEFCASE -> Icons.Rounded.Work
     CategoryIconId.LAYERS -> Icons.Rounded.Layers
@@ -116,7 +303,7 @@ fun categoryIconVector(iconId: CategoryIconId): ImageVector = when (iconId) {
     CategoryIconId.GAMEPAD -> Icons.Rounded.SportsEsports
     CategoryIconId.PLANE -> Icons.Rounded.Flight
     CategoryIconId.GIFT -> Icons.Rounded.CardGiftcard
-    CategoryIconId.TRENDING -> Icons.Rounded.TrendingUp
+    CategoryIconId.TRENDING -> Icons.AutoMirrored.Rounded.TrendingUp
     CategoryIconId.SPARKLES -> Icons.Rounded.AutoAwesome
     CategoryIconId.DUMBBELL -> Icons.Rounded.FitnessCenter
     CategoryIconId.MUSIC -> Icons.Rounded.MusicNote
@@ -133,13 +320,43 @@ fun GlassCard(
 ) {
     val colors = MoneyTrackThemeTokens.colors
     val shape = RoundedCornerShape(24.dp)
-    Surface(
-        shape = shape,
-        color = colors.glassSurface,
-        border = BorderStroke(1.dp, colors.glassBorder),
-        modifier = modifier.then(
-            if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
+    val specularBorder = remember(colors) {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.glassHighlightBorder,
+                colors.glassBorder,
+                colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.45f)
+            )
         )
+    }
+    val glassFill = remember(colors) {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.glassSurface,
+                colors.glassInset.copy(alpha = if (colors.isDark) 0.56f else 0.60f)
+            )
+        )
+    }
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val clickModifier = if (onClick != null) {
+        Modifier
+            .fluidPressScale(interactionSource, pressedScale = 0.97f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(glassFill)
+            .border(1.dp, specularBorder, shape)
+            .then(clickModifier)
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -153,6 +370,15 @@ fun GlassHeroCard(
 ) {
     val colors = MoneyTrackThemeTokens.colors
     val shape = RoundedCornerShape(28.dp)
+    val specularHeroBorder = remember(colors) {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.glassHighlightBorder,
+                colors.heroBorder,
+                colors.glassBorder
+            )
+        )
+    }
     Box(
         modifier = modifier
             .clip(shape)
@@ -164,7 +390,7 @@ fun GlassHeroCard(
                     )
                 )
             )
-            .border(1.dp, colors.heroBorder, shape)
+            .border(1.1.dp, specularHeroBorder, shape)
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -190,7 +416,8 @@ fun CategoryIconBadge(
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.34f))
-            .background(accent.copy(alpha = 0.16f)),
+            .background(accent.copy(alpha = 0.16f))
+            .border(0.8.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(size * 0.34f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -261,7 +488,7 @@ fun MonthSelector(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        IconButton(
+        FluidIconButton(
             onClick = { onSelectMonth(shiftMonthKey(activeMonth, -1)) },
             modifier = Modifier
                 .minimumInteractiveComponentSize()
@@ -279,11 +506,11 @@ fun MonthSelector(
         }
 
         Box {
-            Surface(
+            FluidSurface(
                 onClick = { expanded = true },
                 shape = RoundedCornerShape(14.dp),
                 color = colors.glassSurface,
-                border = BorderStroke(1.dp, colors.glassBorder),
+                border = BorderStroke(1.dp, colors.glassHighlightBorder.copy(alpha = 0.55f)),
                 modifier = Modifier
                     .height(40.dp)
                     .testTag("month_picker_pill")
@@ -324,7 +551,7 @@ fun MonthSelector(
             }
         }
 
-        IconButton(
+        FluidIconButton(
             onClick = { onSelectMonth(shiftMonthKey(activeMonth, +1)) },
             modifier = Modifier
                 .minimumInteractiveComponentSize()
@@ -350,18 +577,28 @@ fun TransactionRow(
     currencyId: CurrencyId,
     languageId: LanguageId,
     onClick: () -> Unit,
+    onPreviewImage: ((String, String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = MoneyTrackThemeTokens.colors
     val isIncome = tx.transactionType == TransactionType.INCOME
     val amountColor = if (isIncome) colors.income else colors.expense
     val signedAmount = if (isIncome) tx.amount else -tx.amount
+    val attachmentBitmap = remember(tx.imageData) {
+        tx.imageData?.let { decodeAvatarBitmap(it) }
+    }
+    val interactionSource = remember { MutableInteractionSource() }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .fluidPressScale(interactionSource, pressedScale = 0.975f)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -390,6 +627,31 @@ fun TransactionRow(
             )
         }
 
+        if (attachmentBitmap != null && tx.imageData != null) {
+            val thumbInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .fluidPressScale(thumbInteraction, pressedScale = 0.90f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, colors.accentTintBorder, RoundedCornerShape(10.dp))
+                    .clickable(
+                        interactionSource = thumbInteraction,
+                        indication = androidx.compose.material3.ripple()
+                    ) {
+                        onPreviewImage?.invoke(tx.imageData, tx.description) ?: onClick()
+                    }
+                    .testTag("tx_row_attachment_thumb")
+            ) {
+                Image(
+                    bitmap = attachmentBitmap.asImageBitmap(),
+                    contentDescription = "Receipt photo for ${tx.description}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
         Text(
             text = formatMoney(signedAmount, currencyId, showSign = true),
             style = MaterialTheme.typography.titleMedium.copy(
@@ -403,11 +665,84 @@ fun TransactionRow(
 }
 
 @Composable
+fun ImagePreviewDialog(
+    imageData: String,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val colors = MoneyTrackThemeTokens.colors
+    val bitmap = remember(imageData) { decodeAvatarBitmap(imageData) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.86f))
+                .clickable(onClick = onDismiss)
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = colors.glassSurfaceElevated,
+                border = BorderStroke(1.dp, colors.glassHighlightBorder),
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .clickable(enabled = false) {}
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = title.ifBlank { "Attachment" },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FluidIconButton(onClick = onDismiss) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close preview",
+                                tint = colors.textMuted
+                            )
+                        }
+                    }
+
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = title,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(380.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color.Black.copy(alpha = 0.28f))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun MoneyTrackTopBar(
     displayName: String,
     personalAvatar: String?,
     isSynced: Boolean,
-    isCompact: Boolean,
     t: UITranslations,
     onOpenCustomize: () -> Unit,
     onOpenAccount: () -> Unit,
@@ -415,10 +750,18 @@ fun MoneyTrackTopBar(
 ) {
     val colors = MoneyTrackThemeTokens.colors
 
-    Surface(
-        color = colors.glassSurface.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, colors.divider),
-        modifier = Modifier.fillMaxWidth()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        colors.glassSurfaceElevated.copy(alpha = 0.88f),
+                        colors.glassSurface.copy(alpha = 0.78f)
+                    )
+                )
+            )
+            .border(0.8.dp, colors.divider)
     ) {
         Row(
             modifier = Modifier
@@ -432,14 +775,14 @@ fun MoneyTrackTopBar(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier.weight(1f)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF0A111B))
-                        .border(1.dp, colors.accent.copy(alpha = 0.35f), RoundedCornerShape(9.dp)),
+                        .border(1.dp, colors.accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.size(19.dp)) {
@@ -480,7 +823,7 @@ fun MoneyTrackTopBar(
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false
                 )
             }
 
@@ -488,38 +831,26 @@ fun MoneyTrackTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
+                // Clean gear icon button (no text label) so the MoneyTrack header always stays spacious
+                FluidIconButton(
                     onClick = onOpenCustomize,
-                    shape = RoundedCornerShape(13.dp),
-                    color = colors.glassInset,
-                    border = BorderStroke(1.dp, colors.glassBorder),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .height(40.dp)
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(colors.glassInset)
+                        .border(1.dp, colors.glassHighlightBorder.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
                         .testTag("topbar_customize_button")
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = if (isCompact) 10.dp else 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Palette,
-                            contentDescription = t.topBar.themes,
-                            tint = colors.accentText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        if (!isCompact) {
-                            Text(
-                                text = t.topBar.themes,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.textSecondary
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = t.customize.title,
+                        tint = colors.accentText,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
 
-                Surface(
+                FluidSurface(
                     onClick = onOpenAccount,
                     shape = RoundedCornerShape(13.dp),
                     color = colors.accentTintBg,
@@ -530,9 +861,9 @@ fun MoneyTrackTopBar(
                         .testTag("topbar_account_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         AvatarBadge(
                             value = personalAvatar,
@@ -546,19 +877,20 @@ fun MoneyTrackTopBar(
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.accentText,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 88.dp)
                         )
                     }
                 }
 
-                IconButton(
+                FluidIconButton(
                     onClick = onOpenPrivacy,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(40.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .background(colors.glassInset)
-                        .border(1.dp, colors.glassBorder, RoundedCornerShape(13.dp))
+                        .border(1.dp, colors.glassHighlightBorder.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
                         .testTag("topbar_privacy_button")
                 ) {
                     Icon(
