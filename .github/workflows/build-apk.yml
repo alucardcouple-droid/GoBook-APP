@@ -112,6 +112,22 @@ jobs:
           "$KEYTOOL_BIN" -list -v -keystore "$KEYSTORE_PATH" -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
           echo "Temporary debug keystore ready."
 
+      - name: Restore google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "app/google-services.json" ] && [ -s "app/google-services.json" ]; then
+            echo "Found app/google-services.json in repository."
+          elif [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+          else
+            echo "::error::app/google-services.json is missing from the repo and the GOOGLE_SERVICES_JSON GitHub secret is not set. Add app/google-services.json or set the GOOGLE_SERVICES_JSON secret." >&2
+            exit 1
+          fi
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace --no-daemon
 
