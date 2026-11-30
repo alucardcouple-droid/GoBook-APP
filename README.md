@@ -1,102 +1,210 @@
-GoBook 💰
+GoBook
 
-A smarter way to manage money, together.
+<p align="center">
+  <strong>A shared financial space for you and your family.</strong>
+  <br />
+  Track money. Stay organized. Grow together.
+</p><p align="center">
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" />
+  <img src="https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white" />
+  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white" />
+  <img src="https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase&logoColor=black" />
+  <img src="https://img.shields.io/badge/Status-Active%20Development-blue" />
+</p>---
 
-GoBook is a family-focused finance tracking application built to simplify personal and shared financial management. Track income, monitor expenses, attach transaction images, and synchronize financial activities with your family — all from one place.
+Overview
 
-Whether you're managing your own finances or keeping track of household spending, GoBook helps you stay organized and financially aware.
+GoBook is a modern Android finance management application designed for both personal budgeting and family financial collaboration.
+
+Unlike traditional expense trackers, GoBook brings shared financial management into the experience. Users can manage their own finances or create a shared family ledger where members can track income, expenses, and financial progress together.
+
+Built with Kotlin, Jetpack Compose, and Firebase, GoBook aims to make everyday money management more intuitive, connected, and accessible.
+
+Features
+
+👨‍👩‍👧‍👦 Family Finance & Synchronization
+
+- Shared family financial ledgers.
+- Family member management.
+- Invite-code-based family joining.
+- Cloud synchronization through Firestore.
+- Shared visibility of financial activities.
+
+💰 Income & Expense Management
+
+- Record income and expenses.
+- Organize financial transactions.
+- Add descriptions and transaction details.
+- Attach images and receipts to transactions.
+- Maintain a history of financial activity.
+
+📊 Financial Analytics
+
+- Financial overview and statistics.
+- Income and expense analysis.
+- Visual financial charts.
+- Better insight into spending habits.
+
+🎯 Budgeting & Savings
+
+- Monthly budgeting.
+- Custom spending categories.
+- Savings goals.
+- Track financial progress.
+
+🌍 Multi-Currency Support
+
+- Manage finances with multiple currencies.
+- Designed for flexible financial tracking.
+
+☁️ Cloud Infrastructure
+
+- Firebase Authentication.
+- Cloud Firestore integration.
+- Shared ledger data synchronization.
+- Firestore security rules.
+
+🎨 User Experience
+
+- Modern Jetpack Compose interface.
+- Material 3 components.
+- Premium visual design.
+- Intuitive navigation.
+- Built specifically for Android.
 
 ---
 
-✨ Features
+Tech Stack
 
-- Family Synchronization — Share and synchronize financial activities with family members.
-- Income Tracking — Record and manage incoming money.
-- Expense Tracking — Keep track of spending and everyday expenses.
-- Image Attachments — Attach photos, receipts, and other images directly to income and expense transactions.
-- Financial Overview — Get an overview of your financial activity.
-- Transaction Management — Keep your financial records organized.
-- Cloud Integration — Synchronize supported data across connected devices.
-- Modern UI — Enjoy a clean, modern interface designed for everyday use.
-
-GoBook is continuously evolving, with more features and improvements in development.
-
----
-
-📸 Screenshots
-
-«Screenshots coming soon.»
-
-<!-- Replace these placeholders with actual screenshots.
-
-| Dashboard | Transactions |
-|:---:|:---:|
-| ![Dashboard](screenshots/dashboard.png) | ![Transactions](screenshots/transactions.png) |
-
-| Family Sync | Transaction Attachments |
-|:---:|:---:|
-| ![Family Sync](screenshots/family.png) | ![Attachments](screenshots/attachments.png) |
-
--->---
-
-🛠️ Tech Stack
-
-The application uses modern development tools and cloud services.
-
-«Add the exact frameworks, libraries, and services used by GoBook here.»
+Technology| Purpose
+Kotlin| Primary programming language
+Jetpack Compose| UI development
+Material 3| Design system
+Firebase Authentication| User authentication
+Cloud Firestore| Cloud database and synchronization
+Kotlin Serialization| Data serialization
+Kotlin Coroutines| Asynchronous operations
+Android Gradle Plugin| Android build system
 
 ---
 
-🚀 Getting Started
+Architecture & Infrastructure
+
+GoBook uses Firebase as its cloud infrastructure.
+
+The application integrates authentication and Firestore to support personal and shared family financial data.
+
+The repository also includes Firestore security rules and database-related tests.
+
+---
+
+Requirements
+
+Requirement| Version
+Android| 8.0 (API 26) or higher
+Kotlin| Project-configured version
+Android SDK| API 36
+Gradle| Project Gradle Wrapper
+
+---
 
 Installation
 
-1. Visit the "Releases" (../../releases) page.
-2. Download the latest available APK.
-3. Open the downloaded APK on your Android device.
-4. Allow installation from the relevant source if Android asks.
-5. Launch GoBook and get started.
+Download APK
 
-Development
+1. Visit the repository's "Releases" (https://github.com/alucardcouple-droid/MoneyTracker-APP/releases).
+2. Download an available APK release.
+3. Install it on your Android device.
+4. Open GoBook and sign in.
 
-Development and build instructions will be documented as the project setup is finalized.
+Build from Source
+
+Clone the repository:
+
+git clone https://github.com/alucardcouple-droid/MoneyTracker-APP.git
+
+Navigate into the project:
+
+cd MoneyTracker-APP
+
+Build the debug APK:
+
+./gradlew assembleDebug
+
+On Windows:
+
+.\gradlew.bat assembleDebug
+
+The generated APK will be located in:
+
+app/build/outputs/apk/debug/
+
+Firebase Configuration: A valid Firebase project configuration is required to use cloud authentication and Firestore functionality.
 
 ---
 
-🗺️ Roadmap
+Project Structure
 
-- [x] Initial application development
+GoBook/
+├── app/
+│   └── src/
+│       └── main/
+│           ├── java/
+│           └── AndroidManifest.xml
+├── gradle/
+├── firestore.rules
+├── firestore.test.js
+├── firebase.json
+├── firebase-blueprint.json
+├── build.gradle.kts
+├── settings.gradle.kts
+└── gradle.properties
+
+---
+
+Development Status
+
+GoBook is under active development.
+
+The project is being continuously refined, with ongoing improvements to its interface, functionality, performance, and overall user experience.
+
+Roadmap
+
+- [x] Android application implementation
 - [x] Income and expense tracking
-- [x] Family synchronization
+- [x] Family ledger synchronization
 - [x] Transaction image attachments
-- [x] Initial Android APK build
-- [ ] UI/UX refinements
-- [x] Performance improvements
-- [ ] Additional financial management tools
-- [ ] Further feature enhancements
-
-Roadmap items are subject to change.
-
----
-
-🤝 Contributing
-
-GoBook is an evolving project. Suggestions, bug reports, and feature requests are welcome.
-
-If you encounter an issue or have an idea for improvement, feel free to open an issue in this repository.
+- [x] Firebase integration
+- [x] Monthly budgeting
+- [x] Savings goals
+- [x] Financial analytics
+- [x] Multi-currency support
+- [ ] Further UI/UX improvements
+- [ ] Additional financial tools
+- [ ] Continued performance optimization
 
 ---
 
-📄 License
+Contributing
 
-No license has been specified yet.
+Suggestions, bug reports, and feature requests are welcome.
+
+If you encounter an issue or have an idea that could improve GoBook, feel free to open an issue or submit a pull request.
+
+Acknowledgements
+
+GoBook originated from the RyVZ7 MoneyTracker project and is being adapted and developed into an installable Android application.
+
+License
+
+No license has been specified yet. All rights reserved by default.
 
 ---
 
-<div align="center">GoBook
-
-Your finances, connected.
-
-Made with ❤️
-
-</div>
+<p align="center">
+  <strong>GoBook</strong>
+  <br />
+  Your finances. Your family. Your future.
+  <br /><br />
+  Made with ❤️
+</p>
